@@ -1568,10 +1568,8 @@ void LammpsGui::saveAs()
     writeFile(fileName);
 }
 
-void LammpsGui::quit()
+bool LammpsGui::quit()
 {
-    abortRun();
-
     autoSave();
     if (textEdit->document()->isModified()) {
         int rv = showUnsavedChangesDialog(this, currentFile,
@@ -1581,13 +1579,16 @@ void LammpsGui::quit()
                 save();
                 break;
             case QMessageBox::Cancel:
-                return;
+                return false;
             case QMessageBox::No: // fallthrough
             default:
                 // do nothing
                 break;
         }
     }
+
+    // only now, so that a "Cancel" above leaves a run in progress alone
+    abortRun();
 
     // store some global settings
     QSettings settings;
@@ -1613,6 +1614,7 @@ void LammpsGui::quit()
 
     // quit application
     QCoreApplication::quit();
+    return true;
 }
 
 void LammpsGui::copy()
@@ -3321,7 +3323,11 @@ void LammpsGui::populateSyntax()
 bool LammpsGui::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::Close) {
-        quit(); // quit() runs autoSave() itself
+        // A close event is accepted by default and consuming it here does not change
+        // that, so it must be ignored explicitly to keep the window open when the
+        // user selected "Cancel".  Otherwise it must remain accepted, so that the
+        // window is hidden before it is destroyed.
+        event->setAccepted(quit()); // quit() runs autoSave() itself
         return true;
     }
     return QWidget::eventFilter(watched, event);

@@ -335,8 +335,11 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 public slots:
-    /** @brief Quit the application */
-    void quit();
+    /**
+     * @brief Quit the application
+     * @return false if the user canceled the exit, true otherwise
+     */
+    bool quit();
 
     /** @brief Stop a running LAMMPS simulation */
     void stopRun();
