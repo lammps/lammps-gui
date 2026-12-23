@@ -968,21 +968,8 @@ LammpsGui::~LammpsGui()
 
 void LammpsGui::newDocument()
 {
-    if (textEdit->document()->isModified()) {
-        int rv = showUnsavedChangesDialog(
-            this, currentFile, "Do you want to save the current file before starting a new input?");
-        switch (rv) {
-            case QMessageBox::Yes:
-                save();
-                break;
-            case QMessageBox::Cancel:
-                return;
-            case QMessageBox::No: // fallthrough
-            default:
-                // do nothing
-                break;
-        }
-    }
+    if (!confirmUnsavedChanges("Do you want to save the current file before starting a new input?"))
+        return;
     currentFile.clear();
     textEdit->document()->setPlainText(citeme);
     textEdit->document()->setModified(false);
@@ -1212,21 +1199,7 @@ void LammpsGui::openFile(const QString &fileName)
 
     // The same goes for unsaved edits: a "Cancel" here must leave the run and
     // the output windows as they were.
-    if (textEdit->document()->isModified()) {
-        int rv = showUnsavedChangesDialog(
-            this, currentFile, "Do you want to save the file before opening a new file?");
-        switch (rv) {
-            case QMessageBox::Yes:
-                save();
-                break;
-            case QMessageBox::Cancel:
-                return;
-            case QMessageBox::No: // fallthrough
-            default:
-                // do nothing
-                break;
-        }
-    }
+    if (!confirmUnsavedChanges("Do you want to save the file before opening a new file?")) return;
 
     abortRun();
     closeOutputWindows();
@@ -1571,21 +1544,7 @@ void LammpsGui::saveAs()
 bool LammpsGui::quit()
 {
     autoSave();
-    if (textEdit->document()->isModified()) {
-        int rv = showUnsavedChangesDialog(this, currentFile,
-                                          "Do you want to save the file before exiting?");
-        switch (rv) {
-            case QMessageBox::Yes:
-                save();
-                break;
-            case QMessageBox::Cancel:
-                return false;
-            case QMessageBox::No: // fallthrough
-            default:
-                // do nothing
-                break;
-        }
-    }
+    if (!confirmUnsavedChanges("Do you want to save the file before exiting?")) return false;
 
     // only now, so that a "Cancel" above leaves a run in progress alone
     abortRun();
@@ -1691,6 +1650,22 @@ void LammpsGui::logUpdate()
 QString LammpsGui::decodeLog(const std::string &bytes)
 {
     return logDecoder.decode(QByteArrayView(bytes.data(), static_cast<qsizetype>(bytes.size())));
+}
+
+bool LammpsGui::confirmUnsavedChanges(const QString &question)
+{
+    if (!textEdit->document()->isModified()) return true;
+
+    switch (showUnsavedChangesDialog(this, currentFile, question)) {
+        case QMessageBox::Yes:
+            save();
+            // still modified when the file dialog was canceled or the file not writable
+            return !textEdit->document()->isModified();
+        case QMessageBox::No:
+            return true;
+        default:
+            return false;
+    }
 }
 
 void LammpsGui::abortRun()
@@ -2256,20 +2231,9 @@ void LammpsGui::doRun(bool use_buffer, bool dryrun)
 
     purgeInspectList();
     autoSave();
-    if (!use_buffer && textEdit->document()->isModified()) {
-        int rv = showUnsavedChangesDialog(this, currentFile,
-                                          "Do you want to save the buffer before running LAMMPS?");
-        switch (rv) {
-            case QMessageBox::Yes:
-                save();
-                break;
-            case QMessageBox::No:
-                break;
-            case QMessageBox::Cancel: // fallthrough
-            default:
-                return;
-        }
-    }
+    if (!use_buffer &&
+        !confirmUnsavedChanges("Do you want to save the buffer before running LAMMPS?"))
+        return;
 
     // fold input script edits into the variables list before it is consumed
     // by the pre-run input check and the variable setup below

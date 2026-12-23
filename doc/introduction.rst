@@ -352,7 +352,9 @@ offer the same choices.  The helper functions include:
 - Command-line parsing (``splitLine`` with quote handling)
 - System utilities (``hasExe`` for executable detection)
 - UI utilities (``isLightTheme`` for theme detection,
-  ``showUnsavedChangesDialog`` for standardized unsaved-changes prompts)
+  ``showUnsavedChangesDialog`` for standardized unsaved-changes prompts,
+  which the main window calls through
+  ``LammpsGui::confirmUnsavedChanges()`` to also handle the reply)
 - Menu construction (``addMenuAction`` builds a menu action with an
   optional icon and a ``triggered()`` handler in one call; used to build
   the context and tool menus across the widget classes)

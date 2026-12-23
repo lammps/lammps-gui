@@ -337,7 +337,7 @@ protected:
 public slots:
     /**
      * @brief Quit the application
-     * @return false if the user canceled the exit, true otherwise
+     * @return false if the user canceled the exit or saving the buffer failed, true otherwise
      */
     bool quit();
 
@@ -512,6 +512,15 @@ private:
 
     /** @brief Decode the next chunk of captured output as part of one UTF-8 stream */
     QString decodeLog(const std::string &bytes);
+
+    /**
+     * @brief Offer to save a modified editor buffer before an operation that needs it settled
+     * @param question Informative text explaining the context (e.g. "save before opening?")
+     * @return true if the operation may proceed, false if the user canceled or saving failed
+     *
+     * Call this before any step that cannot be undone, e.g. abortRun().
+     */
+    bool confirmUnsavedChanges(const QString &question);
 
     /** @brief End a running simulation and dispose of its runner thread */
     void abortRun();

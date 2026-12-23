@@ -78,7 +78,8 @@ File
      :ref:`Run menu <run_menu>` before extending it.
    - *Quit* exits LAMMPS-GUI. If there are unsaved changes, a dialog
      will appear to either cancel the operation, or to save, or to not
-     save the modified buffer.
+     save the modified buffer.  LAMMPS-GUI also remains open when saving
+     the buffer fails or is canceled.
 
 In addition, up to 5 recent file names will be listed above the *Quit*
 entry; selecting one of them re-opens that file.  This list is stored
