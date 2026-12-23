@@ -208,6 +208,14 @@ the application.
   prefix, and known file extensions, with ``lammps`` as fallback) and for
   appending a default suffix to a file name without one.
 
+**Writing Text Files (writeTextFile)**
+  Tests for the function behind all saving of text files:
+
+  - UTF-8 encoding, adding a missing final newline, and overwriting a file
+  - Writing a large text completely
+  - Reporting a file that cannot be opened
+  - Reporting an incomplete write, using ``/dev/full`` where available
+
 **Theme Detection (isLightTheme)**
   Tests for the isLightTheme function that determines if the current
   Qt theme is light or dark:

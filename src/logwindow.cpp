@@ -19,7 +19,6 @@
 #include <QAction>
 #include <QDesktopServices>
 #include <QDir>
-#include <QFile>
 #include <QFileDialog>
 #include <QFont>
 #include <QGridLayout>
@@ -35,7 +34,6 @@
 #include <QSettings>
 #include <QSpacerItem>
 #include <QString>
-#include <QTextStream>
 
 namespace {
 constexpr auto YAML_REGEX = R"(^(keywords:.*$|data:$|---$|\.\.\.$|  - \[.*\]$))";
@@ -226,20 +224,7 @@ void LogWindow::saveAs()
     if (logFileName.isEmpty()) return;
     logFileName = ensureFileSuffix(logFileName, "log");
 
-    QFileInfo path(logFileName);
-    QFile file(path.absoluteFilePath());
-
-    if (!file.open(QIODevice::WriteOnly | QFile::Text)) {
-        warning(this, "LogWindow Warning", "Cannot save to file " + logFileName + ":",
-                file.errorString());
-        return;
-    }
-
-    QTextStream out(&file);
-    QString text = toPlainText();
-    out << text;
-    if (!text.endsWith('\n')) out << "\n"; // add final newline if missing
-    file.close();
+    saveTextFile(this, logFileName, toPlainText());
 }
 
 bool LogWindow::checkYaml()
@@ -260,20 +245,12 @@ void LogWindow::extractYaml()
     if (yamlFileName.isEmpty()) return;
     yamlFileName = ensureFileSuffix(yamlFileName, "yaml");
 
-    QFileInfo path(yamlFileName);
-    QFile file(path.absoluteFilePath());
-    if (!file.open(QIODevice::WriteOnly | QFile::Text)) {
-        warning(this, "LogWindow Warning", "Cannot save to file " + yamlFileName + ":",
-                file.errorString());
-        return;
-    }
-
-    QTextStream out(&file);
+    QString text;
     for (auto block = document()->begin(); block != document()->end(); block = block.next()) {
-        auto line = block.text();
-        if (is_yaml.match(line).hasMatch()) out << line << '\n';
+        const auto line = block.text();
+        if (is_yaml.match(line).hasMatch()) text += line + '\n';
     }
-    file.close();
+    saveTextFile(this, yamlFileName, text);
 }
 
 void LogWindow::openErrorUrl()

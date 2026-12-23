@@ -65,6 +65,9 @@
           <li>Improve load times of the online documentation</li>
           <li>Avoid crashes in unit testing with Ubuntu 26.04 GitHub runners due to a Qt bug</li>
           <li>Update web browser and Python version requirements</li>
+          <li>Always return to the main editor window when canceling an auto-save file on exit or load event</li>
+          <li>Always keep unsaved data if a write failed</li>
+          <li>Consolidate auto-save and write file handling in helper functions to reduce replicated code and promote consistent behavior</li>
         </ul>
       </description>
     </release>

@@ -755,3 +755,52 @@ TEST(EnsureFileSuffix, EmptyStaysEmpty)
 {
     EXPECT_EQ(ensureFileSuffix("", "log"), QString(""));
 }
+
+// Tests for writeTextFile function
+
+static QByteArray fileContent(const QString &filename)
+{
+    QFile file(filename);
+    return file.open(QIODevice::ReadOnly | QIODevice::Text) ? file.readAll() : QByteArray();
+}
+
+TEST(WriteTextFile, WritesUtf8AndFinalNewline)
+{
+    QTemporaryDir tmpdir;
+    ASSERT_TRUE(tmpdir.isValid());
+    const QString name = tmpdir.filePath("out.txt");
+
+    EXPECT_EQ(writeTextFile(name, QString::fromUtf8("a \xc3\xa4\nb")), QString());
+    EXPECT_EQ(fileContent(name), QByteArray("a \xc3\xa4\nb\n"));
+    // an existing newline is not doubled, and older, longer content is gone
+    EXPECT_EQ(writeTextFile(name, "c\n"), QString());
+    EXPECT_EQ(fileContent(name), QByteArray("c\n"));
+}
+
+TEST(WriteTextFile, WritesLargeText)
+{
+    QTemporaryDir tmpdir;
+    ASSERT_TRUE(tmpdir.isValid());
+    const QString name = tmpdir.filePath("large.txt");
+    const QString text = QString("some line of text\n").repeated(100000);
+
+    EXPECT_EQ(writeTextFile(name, text), QString());
+    EXPECT_EQ(fileContent(name), text.toUtf8());
+}
+
+TEST(WriteTextFile, ReportsOpenFailure)
+{
+    QTemporaryDir tmpdir;
+    ASSERT_TRUE(tmpdir.isValid());
+    const QString error = writeTextFile(tmpdir.filePath("missing/out.txt"), "text");
+    EXPECT_FALSE(error.isEmpty());
+    EXPECT_FALSE(error.contains("incomplete"));
+}
+
+TEST(WriteTextFile, ReportsWriteFailure)
+{
+    // every write to this device fails like on a full disk
+    if (!QFile::exists("/dev/full")) GTEST_SKIP() << "/dev/full is not available";
+    EXPECT_TRUE(writeTextFile("/dev/full", "text").contains("incomplete"));
+    EXPECT_TRUE(writeTextFile("/dev/full", QString("x").repeated(100000)).contains("incomplete"));
+}

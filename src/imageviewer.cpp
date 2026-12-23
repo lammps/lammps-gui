@@ -289,14 +289,8 @@ void saveJsonColors(QWidget *parent, const QJsonArray &colors, const QJsonObject
                                                     QDir::current().absoluteFilePath("colors.json"),
                                                     Cfg::FILTER_JSON);
     if (fileName.isEmpty()) return;
-    fileName = ensureFileSuffix(fileName, "json");
-
-    QFile file(fileName);
-    if (!file.open(QIODevice::WriteOnly)) {
-        warning(parent, "Save Colors", "Could not open file '" + fileName + "' for writing.");
-        return;
-    }
-    file.write(QJsonDocument(root).toJson());
+    saveTextFile(parent, ensureFileSuffix(fileName, "json"),
+                 QString::fromUtf8(QJsonDocument(root).toJson()));
 }
 
 // select the combo box entry matching the given text, if present (leave unchanged otherwise)

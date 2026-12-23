@@ -167,6 +167,26 @@ extern void exportImage(QWidget *parent, QImage *image, const QString &title,
 [[nodiscard]] extern QString ensureFileSuffix(const QString &filename, const QString &suffix);
 
 /**
+ * @brief Write text to a file as UTF-8 and check that all of it was written
+ * @param filename  Name of the file; an existing file is overwritten in place
+ * @param text      Text to write; a final newline is added if it is missing
+ * @return empty string on success, otherwise the reason of the failure
+ *
+ * Unlike writing through a QTextStream, this also detects a file that could be
+ * opened but not be written completely, e.g. because of a full disk.
+ */
+[[nodiscard]] extern QString writeTextFile(const QString &filename, const QString &text);
+
+/**
+ * @brief Write text to a file with writeTextFile() and show a warning if that fails
+ * @param parent    Pointer to the parent widget of the warning dialog
+ * @param filename  Name of the file; an existing file is overwritten in place
+ * @param text      Text to write; a final newline is added if it is missing
+ * @return true if the file was written completely, false otherwise
+ */
+extern bool saveTextFile(QWidget *parent, const QString &filename, const QString &text);
+
+/**
  * @brief Check if an executable is in the executable search path
  * @param exe The executable name to search for
  * @return true if executable is found, false otherwise

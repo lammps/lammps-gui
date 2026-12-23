@@ -58,7 +58,6 @@
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStringList>
-#include <QTextStream>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <algorithm>
@@ -1992,13 +1991,7 @@ static void writeExport(QWidget *parent, const QString &caption, const QString &
     QString fileName = QFileDialog::getSaveFileName(
         parent, caption, QDir::current().absoluteFilePath(defaultname), filter);
     if (fileName.isEmpty()) return;
-    fileName = ensureFileSuffix(fileName, suffix);
-    QFile file(fileName);
-    if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QTextStream out(&file);
-        out << text;
-        file.close();
-    }
+    saveTextFile(parent, ensureFileSuffix(fileName, suffix), text);
 }
 
 void ChartWindow::exportDat()

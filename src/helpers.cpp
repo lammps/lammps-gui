@@ -488,6 +488,43 @@ QString ensureFileSuffix(const QString &filename, const QString &suffix)
     return filename + '.' + suffix;
 }
 
+// write text to a file and report every kind of failure (see helpers.h)
+QString writeTextFile(const QString &filename, const QString &text)
+{
+    // unbuffered, so that write errors are reported by write() and not only later
+    QFile file(filename);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Unbuffered))
+        return file.errorString();
+
+    QByteArray data = text.toUtf8();
+    if (!data.endsWith('\n')) data += '\n';
+
+    // On a full disk a write may be cut short without an error; only the attempt to
+    // write the remainder reports the reason.  Closing the file resets the message.
+    qint64 done = 0;
+    while (done < data.size()) {
+        const qint64 num = file.write(data.constData() + done, data.size() - done);
+        if (num <= 0) break;
+        done += num;
+    }
+    bool written  = (done == data.size());
+    QString error = file.errorString();
+    file.close();
+    if (written && (file.error() != QFileDevice::NoError)) {
+        written = false;
+        error   = file.errorString();
+    }
+    return written ? QString() : error + ". The file is likely incomplete.";
+}
+
+bool saveTextFile(QWidget *parent, const QString &filename, const QString &text)
+{
+    const QString error = writeTextFile(filename, text);
+    if (error.isEmpty()) return true;
+    warning(parent, "LAMMPS-GUI Warning", "Cannot save to file " + filename + ":", error);
+    return false;
+}
+
 bool isRestartFile(const QString &filename)
 {
     // LAMMPS binary restart files start with this magic string
