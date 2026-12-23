@@ -979,8 +979,8 @@ void LammpsGui::newDocument()
     closeOutputWindows();
 
     closeLammpsInstance();
-    updateEditorTitle(QString());
     runCounter = 0;
+    updateEditorTitle(QString());
 }
 
 void LammpsGui::open()
@@ -1232,8 +1232,8 @@ void LammpsGui::openFile(const QString &fileName)
         textEdit->moveCursor(QTextCursor::Start, QTextCursor::MoveAnchor);
         file.close();
     }
-    updateEditorTitle(currentFile);
     runCounter = 0;
+    updateEditorTitle(currentFile);
     textEdit->document()->setModified(false);
     textEdit->setGroupList();
     textEdit->setVarNameList();
@@ -1878,13 +1878,8 @@ void LammpsGui::updateSlideShow()
 
 void LammpsGui::modified()
 {
-    const QString modflag(" - *modified*");
-    auto title = windowTitle().remove(modflag);
-    if (textEdit->document()->isModified()) {
-        textEdit->setStyleSheet("");
-        setWindowTitle(title + modflag);
-    } else
-        setWindowTitle(title);
+    if (textEdit->document()->isModified()) textEdit->setStyleSheet("");
+    updateEditorTitle(currentFile);
 }
 
 void LammpsGui::warnHighBufferUsage()
@@ -2629,6 +2624,7 @@ void LammpsGui::updateEditorTitle(const QString &file)
     QString title = "LAMMPS-GUI - Editor - " + (file.isEmpty() ? QString("*unknown*") : file);
     if (viewlayout && viewlayout->mode() == LayoutMode::Docked && runCounter > 0)
         title += QString(" - Run %1").arg(runCounter);
+    if (textEdit->document()->isModified()) title += " - *modified*";
     setWindowTitle(title);
 }
 

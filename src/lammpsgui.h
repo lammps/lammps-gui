@@ -190,7 +190,7 @@ public:
     QList<QMenu *> sharedMenus() const;
 
 protected:
-    /** @brief Set the editor window title from the current file and run number
+    /** @brief Set the editor window title from the file, run number, and modified state
      *
      * In the docked layout the views are named by their dock tab and no longer
      * carry a window title with the run number, so the editor title shows it.
