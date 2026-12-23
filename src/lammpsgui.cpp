@@ -1493,24 +1493,46 @@ void LammpsGui::writeFile(const QString &fileName)
     QFileInfo path(fileName);
     QFile file(path.absoluteFilePath());
 
-    if (!file.open(QIODevice::WriteOnly | QFile::Text)) {
+    // unbuffered, so that write errors are reported by write() and not only later
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Unbuffered)) {
         warning(this, "LAMMPS-GUI Warning", "Cannot save to file " + fileName + ":",
                 file.errorString());
         return;
     }
-    // update the session state only after the file was opened successfully
+
+    QString text = textEdit->toPlainText();
+    if (!text.endsWith('\n')) text += '\n'; // add final newline if missing
+
+    // On a full disk a write may be cut short without an error; only the attempt to
+    // write the remainder reports the reason.  Closing the file resets the message.
+    const QByteArray data = text.toUtf8();
+    qint64 done           = 0;
+    while (done < data.size()) {
+        const qint64 num = file.write(data.constData() + done, data.size() - done);
+        if (num <= 0) break;
+        done += num;
+    }
+    bool written  = (done == data.size());
+    QString error = file.errorString();
+    file.close();
+    if (written && (file.error() != QFileDevice::NoError)) {
+        written = false;
+        error   = file.errorString();
+    }
+    if (!written) {
+        warning(this, "LAMMPS-GUI Warning", "Writing to file " + fileName + " failed:",
+                error + "</p><p>The file is likely incomplete. "
+                        "The changes are still in the editor buffer.");
+        return;
+    }
+
+    // update the session state only after the file was written successfully
     currentFile = path.fileName();
     currentDir  = path.absolutePath();
     updateEditorTitle(currentFile);
     QDir::setCurrent(currentDir);
 
     updateRecents(path.absoluteFilePath());
-
-    QTextStream out(&file);
-    QString text = textEdit->toPlainText();
-    out << text;
-    if (!text.endsWith('\n')) out << "\n"; // add final newline if missing
-    file.close();
     dirstatus->setText(QString(" Directory: ") + currentDir);
     // update list of files for completion since we may have changed the working directory
     textEdit->setFileList();

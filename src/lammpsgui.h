@@ -128,8 +128,10 @@ protected:
     void inspectFile(const QString &filename);
 
     /** @brief Write current editor content to a file
-     *  @param filename File to write; once it is opened, it becomes the current
-     *                  file and its folder the working directory */
+     *  @param filename File to write; once it is written, it becomes the current
+     *                  file and its folder the working directory
+     *
+     * On failure a warning is shown and the buffer remains marked as modified. */
     void writeFile(const QString &filename);
 
 public:
