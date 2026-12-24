@@ -439,10 +439,18 @@ LAMMPS library, via ``-D LAMMPS_SOURCE_DIR=/path/to/lammps/src`` and
 ``-D LAMMPS_LIBRARY=/path/to/liblammps/file``.
 
 For standalone builds, the HTML version of this documentation is also
-built by default (``-D BUILD_DOC=on``).  This requires Python 3.9 or
-later and downloads Sphinx and the other required Python packages into a
-virtual environment in the build folder; use ``-D BUILD_DOC=off`` to
-skip it.  The default installation prefix for standalone builds is
+built by default (``-D BUILD_DOC=on``), if Python 3.13 or later is
+found.  This downloads Sphinx and the other required Python packages
+into a virtual environment in the build folder; use ``-D BUILD_DOC=off``
+to skip it.  Use ``-D Python3_EXECUTABLE=/path/to/python3`` to select a
+specific Python interpreter.  This is often needed on older macOS
+versions, where the Python version bundled with Xcode is too old, but a
+suitable version can be installed from `python.org
+<https://www.python.org/downloads/macos/>`_.  With Python 3.9 to 3.12,
+the documentation is not built by default.  To build it anyway, change
+the Sphinx and docutils versions in ``doc/requirements.txt`` as described
+in that file and configure with ``-D BUILD_DOC=on``.  Those older docutils
+versions have known security issues.  The default installation prefix for standalone builds is
 ``$HOME/.local``, so that ``cmake --install <build folder>`` does not
 require administrator access.
 

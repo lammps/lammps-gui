@@ -27,12 +27,21 @@ if(BUILD_DOC OR BUILD_DOC_ONLY)
     message(WARNING "Doxygen not found. API documentation will not be generated.")
   endif()
 
-  # The required docutils version 0.21 and later needs at least Python 3.9
+  # The versions in doc/requirements.txt need at least Python ${DOC_PYTHON_VERSION}
   # use default (or custom) Python executable, if version is sufficient
-  if(Python_VERSION VERSION_GREATER_EQUAL 3.9)
+  if(Python_VERSION VERSION_GREATER_EQUAL ${DOC_PYTHON_VERSION})
     set(Python3_EXECUTABLE ${Python_EXECUTABLE})
   endif()
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  find_package(Python3 ${DOC_PYTHON_VERSION} QUIET COMPONENTS Interpreter)
+  if(NOT Python3_FOUND)
+    # an older Python can only work with a manually edited requirements file, so just warn
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    message(WARNING "Building the documentation requires Python ${DOC_PYTHON_VERSION} or later, "
+      "but only Python ${Python3_VERSION} was found.  Installing the Python packages will fail "
+      "unless the Sphinx and docutils versions in doc/requirements.txt are changed as "
+      "described in that file.  Use -D Python3_EXECUTABLE=<path> to select a different "
+      "Python interpreter or -D BUILD_DOC=off to skip building the documentation.")
+  endif()
   if(Python3_VERSION VERSION_LESS 3.9)
     message(FATAL_ERROR "Python 3.9 and up is required to build the LAMMPS-GUI HTML documentation")
   endif()

@@ -12,9 +12,19 @@ include(GNUInstallDirs)
 # configuration settings:
 # prefer compiling plugin version only if standalone compile
 option(LAMMPS_GUI_USE_PLUGIN "Load LAMMPS library dynamically at runtime" ON)
-# build html documentation by default
-option(BUILD_DOC "Build LAMMPS-GUI HTML documentation" ON)
 option(BUILD_DOC_ONLY "Build only the documentation, skip the application" OFF)
+# build html documentation by default, but only if there is a Python interpreter that is
+# recent enough for the Sphinx and docutils versions required in doc/requirements.txt
+set(DOC_PYTHON_VERSION 3.13)
+set(BUILD_DOC_DEFAULT ON)
+if(NOT DEFINED BUILD_DOC AND NOT BUILD_DOC_ONLY)
+  find_package(Python3 ${DOC_PYTHON_VERSION} QUIET COMPONENTS Interpreter)
+  if(NOT Python3_FOUND)
+    set(BUILD_DOC_DEFAULT OFF)
+    message(STATUS "Python ${DOC_PYTHON_VERSION} or later not found: not building the documentation by default")
+  endif()
+endif()
+option(BUILD_DOC "Build LAMMPS-GUI HTML documentation" ${BUILD_DOC_DEFAULT})
 # testing support is off by default
 option(ENABLE_TESTING "Build unit tests" OFF)
 ##################################################################################
