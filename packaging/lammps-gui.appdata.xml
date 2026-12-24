@@ -68,6 +68,7 @@
           <li>Always return to the main editor window when canceling an auto-save file on exit or load event</li>
           <li>Always keep unsaved data if a write failed</li>
           <li>Consolidate auto-save and write file handling in helper functions to reduce replicated code and promote consistent behavior</li>
+          <li>Don't build the documentation with Python versions older than 3.13. This is needed because of security issue in docutils which impacts automated builds. It can be overridden for a local build from trusted sources.</li>
         </ul>
       </description>
     </release>
