@@ -14,4 +14,4 @@ sphinx-notfound-page
 sphinx-sitemap
 sphinx-licenseinfo
 linkchecker
-docutils >= 0.23.1, < 0.24
+docutils >= 0.23.2, < 0.24
