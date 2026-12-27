@@ -19,7 +19,9 @@ window <editor>`, LAMMPS-GUI sends a custom `dump image
 <https://docs.lammps.org/dump_image.html>`_ command for a single
 zero-step run to LAMMPS and reads back the resulting snapshot image with
 the current state of the system into an image viewer.  This
-functionality is *not* available *during* an ongoing run.  In case
+functionality is *not* available *during* an ongoing run, and thus the
+controls of an open image viewer are disabled until the run has ended.
+The current image can still be copied or saved.  In case
 LAMMPS is not yet initialized, LAMMPS-GUI tries to identify the line
 with the first `run <https://docs.lammps.org/run.html>`_ or `minimize
 <https://docs.lammps.org/minimize.html>`_ command and execute all

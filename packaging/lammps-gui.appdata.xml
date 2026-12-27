@@ -69,6 +69,7 @@
           <li>don't relaunch LAMMPS-GUI without asking to save unsaved changes</li>
           <li>undo "shell cd" before saving a file so it will save to its original location</li>
           <li>don't delete the selection after drag-n-drop</li>
+          <li>move busy state handling to LAMMPS-GUI itself instead of querying LAMMPS</li>
         </ul>
       </description>
     </release>

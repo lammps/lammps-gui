@@ -417,5 +417,7 @@ The application uses Qt's event-driven architecture with threading:
 - **Main Thread**: Handles all UI operations and user interactions
 - **LAMMPS Thread**: LammpsRunner executes LAMMPS in a separate QThread
 - **Communication**: Signals/slots for thread-safe communication between threads
+- **Access to LAMMPS**: LAMMPS is not re-entrant, thus the main thread issues
+  commands only while ``LammpsGui::isBusy()`` is false
 
 This design keeps the UI responsive even during long-running simulations.

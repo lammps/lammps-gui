@@ -263,3 +263,8 @@ This is equivalent to the input script command `timer timeout 0
 function of the LAMMPS C-library interface.  Please see the
 corresponding documentation pages to understand the implications of this
 operation.
+
+Commands other than run or minimize, for example reading a large data
+file, cannot be interrupted.  When a simulation has to end because of
+opening another file, starting a new one, or quitting LAMMPS-GUI, the
+program waits for the current command to complete first.

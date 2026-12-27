@@ -21,6 +21,8 @@
 #include "qaddon.h"
 #include "stdcapture.h"
 
+#include <QAbstractButton>
+#include <QAbstractSpinBox>
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
@@ -63,6 +65,7 @@
 #include <QSpinBox>
 #include <QString>
 #include <QStringList>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QVariant>
@@ -71,6 +74,7 @@
 #include <cmath>
 #include <cstring>
 #include <unordered_set>
+#include <utility>
 
 // clang-format off
 /* periodic table of elements for translation of ordinal to atom type */
@@ -1611,6 +1615,31 @@ void ImageViewer::syncAtomSizeWidgets()
     }
 }
 
+void ImageViewer::setBusy(bool busy)
+{
+    if (busy == isbusy) return;
+    isbusy = busy;
+    if (busy) {
+        // remember what was enabled, since the state of some controls depends on the system
+        for (auto *widget : findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+            const bool control = qobject_cast<QAbstractButton *>(widget) ||
+                                 qobject_cast<QAbstractSpinBox *>(widget) ||
+                                 qobject_cast<QComboBox *>(widget) ||
+                                 qobject_cast<QLineEdit *>(widget);
+            // the only button for the online help is named after its page
+            const bool help = widget->objectName().endsWith(".html");
+            if (control && !help && widget->isEnabled()) {
+                widget->setEnabled(false);
+                suspended << widget;
+            }
+        }
+    } else {
+        for (const auto &widget : std::as_const(suspended))
+            if (widget) widget->setEnabled(true);
+        suspended.clear();
+    }
+}
+
 // This function creates a visualization of the current system using the
 // "dump image" command and reads and displays the rendered image.
 // To visualize molecules we create new atoms with create_atoms and
@@ -1620,7 +1649,8 @@ void ImageViewer::syncAtomSizeWidgets()
 void ImageViewer::createImage()
 {
     // no point in trying to update the image when triggered after the destructor started
-    if (shutdown) return;
+    // and not possible while LAMMPS is running
+    if (shutdown || isbusy) return;
 
     auto *renderstatus = findChild<QLabel *>("renderstatus");
     if (renderstatus) renderstatus->setPixmap(renderstatus->property("activePix").value<QPixmap>());
@@ -1685,12 +1715,12 @@ void ImageViewer::createImage()
         lammps->command(
             QString("compute %1 %2 bond/local %3").arg(bondComputeId, group, bondcolor));
 
-    QDir dumpdir(QDir::tempPath());
-    QFile dumpfile(dumpdir.absoluteFilePath(filename + ".ppm"));
+    // the folder is removed with the images in it when leaving this function
+    const QTemporaryDir dumpdir(QDir::tempPath() + "/lammpsgui_imageXXXXXX");
 
     // gather parameters (also refreshes use* members), sync the atom-size widgets,
     // and assemble the dump and dump_modify argument strings
-    DumpImageParams params = gatherDumpImageParams(dumpfile.fileName());
+    DumpImageParams params = gatherDumpImageParams(dumpdir.filePath("image.ppm"));
     syncAtomSizeWidgets();
     const DumpImageCommand exportcmds = buildDumpImageCommand(params);
     last_dumpargs                     = exportcmds.dumpargs;
@@ -1708,7 +1738,7 @@ void ImageViewer::createImage()
     // real modify->init(), which initializes any compute the image references
     // (e.g. the per-bond compute). dump image needs a '*' in the file name (it is
     // replaced by the timestep) and "first yes" forces the single frame.
-    const QString starfile = dumpdir.absoluteFilePath(filename + ".*.ppm");
+    const QString starfile = dumpdir.filePath("image.*.ppm");
 
     // A surviving "fix graphics/labels ... colorscale <id>" requires a dump image
     // named <id> to still exist, but LammpsGui::renderImage purges the deck's dumps
@@ -1754,9 +1784,8 @@ void ImageViewer::createImage()
     // cache the working dump id only on success, so a deck with several distinct
     // colorscale dumps (which a single render dump cannot satisfy) does not oscillate
     if (errmsg.isEmpty()) renderdumpid = dumpid;
-    const auto step = static_cast<long long>(lammps->getThermo("step"));
-    const QString imagepath =
-        dumpdir.absoluteFilePath(QString("%1.%2.ppm").arg(filename).arg(step));
+    const auto step         = static_cast<long long>(lammps->getThermo("step"));
+    const QString imagepath = dumpdir.filePath(QString("image.%1.ppm").arg(step));
 
     // the per-bond compute has done its job for this frame; remove it again
     if (bondvalue) {
@@ -1764,15 +1793,11 @@ void ImageViewer::createImage()
         lammps->command("uncompute " + bondComputeId);
     }
 
-    // restore the pre-render state on every exit path: remove the per-step
-    // frame file(s) this render produced (also on the error paths, so frames
-    // written before a failure do not accumulate in the temporary directory),
-    // remove the temporary molecule atoms/group created above, and reset the
+    // restore the pre-render state on every exit path: remove
+    // the temporary molecule atoms/group created above, and reset the
     // render-status icon, otherwise a failed render leaves the icon stuck on
     // "active" and the leftover atoms corrupt every subsequent render
     auto restoreRenderState = [&]() {
-        for (const auto &f : dumpdir.entryList({filename + ".*.ppm"}, QDir::Files))
-            QFile::remove(dumpdir.absoluteFilePath(f));
         if (molecule != "none") {
             lammps->command("neigh_modify exclude none");
             lammps->command(QString("delete_atoms group %1 compress no").arg(group));

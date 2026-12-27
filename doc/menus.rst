@@ -281,12 +281,13 @@ and cannot run full-screen programs such as ``vim`` or ``top``.
 The *View in OVITO* entry will launch `OVITO <https://ovito.org>`_ with
 a `data file <https://docs.lammps.org/write_data.html>`_ containing the
 current state of the system.  This option is only available if
-LAMMPS-GUI can find the OVITO executable in the system path.
+LAMMPS-GUI can find the OVITO executable in the system path, and it
+cannot be used during a run.
 
 The *View in VMD* entry will launch VMD with a `data file
 <https://docs.lammps.org/write_data.html>`_ containing the current state
 of the system.  This option is only available if LAMMPS-GUI can find the
-VMD executable in the system path.
+VMD executable in the system path, and it cannot be used during a run.
 
 View
 ^^^^

@@ -19,6 +19,7 @@
 #include <QList>
 #include <QMap>
 #include <QPair>
+#include <QPointer>
 #include <QSize>
 #include <QString>
 #include <QStringList>
@@ -124,6 +125,15 @@ public:
      * visualization parameters and updates the displayed image.
      */
     void createImage();
+
+    /**
+     * @brief Suspend or resume the controls that need an idle LAMMPS instance
+     * @param busy true when a run starts, false when it has ended
+     *
+     * All images are rendered by LAMMPS, which cannot process any commands while
+     * it is running.  The current image remains visible and can be saved.
+     */
+    void setBusy(bool busy);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override; ///< Intercept Alt-keystrokes
@@ -308,6 +318,8 @@ private:
     std::map<std::string, RegionInfo *> regions; ///< Region settings
     QList<QPair<QString, QColor>> color_list;    ///< Per-type atom colors (not stored persistently)
     bool shutdown;                               ///< flag if class has entered the destructor
+    bool isbusy = false;                         ///< LAMMPS is running and cannot render images
+    QList<QPointer<QWidget>> suspended;          ///< Controls disabled by setBusy()
 };
 #endif
 

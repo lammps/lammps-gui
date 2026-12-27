@@ -240,6 +240,25 @@ protected:
     void doRun(bool use_buffer, bool dryrun = false);
 
     /**
+     * @brief Check whether LAMMPS is processing an input in the runner thread
+     * @return true from the start of a run until runDone() has collected its results
+     *
+     * LAMMPS is not re-entrant, so commands may be issued only while this is false.
+     * LammpsWrapper::isRunning() is no substitute: it is only true inside of a "run" or
+     * "minimize" command, but not during any other command, e.g. a long "read_data".
+     */
+    [[nodiscard]] bool isBusy() const { return runner != nullptr; }
+
+    /** @brief Suspend or resume the controls of all image viewers that need an idle LAMMPS */
+    void setViewersBusy(bool busy);
+
+    /**
+     * @brief Append new captured output to the log window
+     * @return true if there was any new output
+     */
+    bool updateLog();
+
+    /**
      * @brief Check whether the LAMMPS instance holds a usable system state
      * @return true if LAMMPS is open, idle, and a simulation box is defined
      *
@@ -538,7 +557,12 @@ private:
      */
     bool prepareRelaunch();
 
-    /** @brief End a running simulation and dispose of its runner thread */
+    /**
+     * @brief End a running simulation and dispose of its runner thread
+     *
+     * Waits until LAMMPS has stopped.  Only "run" and "minimize" can be cut short;
+     * any other command has to complete first.
+     */
     void abortRun();
 
     /** @brief Close the LAMMPS instance quietly and clear its status indicator */
@@ -739,7 +763,7 @@ private:
     QList<VariableEntry> variables; ///< Index-style variable definitions
 
     LammpsWrapper lammps;   ///< Interface to LAMMPS library
-    LammpsRunner *runner;   ///< Thread for running LAMMPS simulations
+    LammpsRunner *runner;   ///< Thread for running LAMMPS simulations; null when idle
     QString docver;         ///< LAMMPS documentation version string
     QString pluginPath;     ///< Path to LAMMPS shared library (plugin mode)
     QString capturewarning; ///< Library-side capture check result for this run

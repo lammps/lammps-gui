@@ -63,6 +63,7 @@
 #include <QStandardPaths>
 #include <QStatusBar>
 #include <QStringList>
+#include <QTemporaryDir>
 #include <QTextStream>
 #include <QTimer>
 #include <QUrl>
@@ -81,6 +82,15 @@
 #include "tutorials.h"
 
 namespace {
+
+// quote a file name for use in a LAMMPS command, since it may contain blanks,
+// quotes, or other characters with a special meaning in LAMMPS inputs
+QString quotedPath(const QString &path)
+{
+    QString quote("'");
+    if (path.contains('\'')) quote = path.contains('"') ? R"(""")" : R"(")";
+    return quote + path + quote;
+}
 
 // read one thermo column value, converting from its native datatype
 double lastThermoData(LammpsWrapper &lammps, int datatype, int column)
@@ -1005,13 +1015,13 @@ void LammpsGui::inspect()
 
 bool LammpsGui::hasSystemState()
 {
-    return lammps.isOpen() && !lammps.isRunning() && (lammps.extractSetting("box_exist") != 0);
+    return lammps.isOpen() && !isBusy() && (lammps.extractSetting("box_exist") != 0);
 }
 
 void LammpsGui::writeRestart()
 {
     // LAMMPS is not re-entrant, so we can only issue commands when it is not running
-    if (lammps.isRunning()) {
+    if (isBusy()) {
         warning(this, "LAMMPS-GUI Warning",
                 "Must stop the current run before writing a restart file");
         return;
@@ -1030,7 +1040,7 @@ void LammpsGui::writeRestart()
 
     {
         StdoutSilencer guard;
-        lammps.command(QString("write_restart '%1'").arg(fileName));
+        lammps.command("write_restart " + quotedPath(fileName));
     }
 
     const QString errmsg = lammps.lastErrorMessage();
@@ -1069,11 +1079,25 @@ void LammpsGui::startExe()
     if (act) {
         auto exe = act->data().toString();
         QStringList args;
+        if (isBusy()) {
+            warning(this, "LAMMPS-GUI Warning",
+                    "Must stop the current run before viewing the system with an external program");
+            return;
+        }
         if (lammps.extractSetting("box_exist")) {
-            QString datacmd = "write_data '";
             QDir datadir(QDir::tempPath());
             QFile datafile(datadir.absoluteFilePath(currentFile + ".data"));
-            datacmd += datafile.fileName() + "'";
+            auto writeData = [&]() {
+                {
+                    StdoutSilencer guard;
+                    lammps.command("write_data " + quotedPath(datafile.fileName()));
+                }
+                const QString errmsg = lammps.lastErrorMessage();
+                if (errmsg.isEmpty()) return true;
+                critical(this, "LAMMPS-GUI Error", "<p>Error writing data file:</p>",
+                         QString("<p><pre>%1</pre></p>").arg(errmsg));
+                return false;
+            };
             if (exe == "vmd") {
                 QFile vmdfile(datadir.absoluteFilePath("tmp-loader.vmd"));
                 if (vmdfile.open(QIODevice::WriteOnly)) {
@@ -1100,10 +1124,7 @@ void LammpsGui::startExe()
                     vmdfile.write(".psf}\n");
                     vmdfile.close();
                     args << "-e" << vmdfile.fileName();
-                    {
-                        StdoutSilencer guard;
-                        lammps.command(datacmd);
-                    }
+                    if (!writeData()) return;
                     auto *vmd = new QProcess(this);
                     vmd->start(findExe(exe), args);
                 } else {
@@ -1114,10 +1135,7 @@ void LammpsGui::startExe()
             }
             if (exe == "ovito") {
                 args << datafile.fileName();
-                {
-                    StdoutSilencer guard;
-                    lammps.command(datacmd);
-                }
+                if (!writeData()) return;
                 auto *ovito = new QProcess(this);
                 ovito->start(findExe(exe), args);
             }
@@ -1366,12 +1384,15 @@ void LammpsGui::inspectFile(const QString &fileName)
     // empty name means the file dialog was canceled. nothing to do here
     if (fileName.isEmpty()) return;
 
+    // LAMMPS is not re-entrant, so we can only issue commands when it is not running
+    if (isBusy()) {
+        warning(this, "LAMMPS-GUI Warning",
+                "Must stop the current run before inspecting a restart file");
+        return;
+    }
+
     QFile file(fileName);
     auto shortName = QFileInfo(fileName).fileName();
-
-    purgeInspectList();
-    auto *ilist = new InspectData;
-    inspectList.append(ilist);
 
     if (file.size() > Cfg::INSPECT_WARN_SIZE) {
         QMessageBox mb;
@@ -1414,71 +1435,84 @@ void LammpsGui::inspectFile(const QString &fileName)
         return;
     }
 
-    // LAMMPS is not re-entrant, so we can only query LAMMPS when it is not running a simulation
-    if (!lammps.isRunning()) {
-        startLammps();
-        {
-            StdoutSilencer guard;
-            lammps.command("clear");
-            clearVariables();
-            lammps.command(QString("read_restart %1").arg(fileName));
-        }
-        capturer->beginCapture();
-        lammps.command("info system group compute fix");
-        capturer->endCapture();
-        auto info    = capturer->getCapture();
-        auto infolog = QString("%1.info.log").arg(fileName);
-        QFile dumpinfo(infolog);
-        if (dumpinfo.open(QIODevice::WriteOnly)) {
-            auto infodata = QString("%1.tmp.data").arg(fileName);
-            dumpinfo.write(info.c_str(), info.size());
-            dumpinfo.close();
-            auto *infoviewer = new FileViewer(
-                infolog, this, QString("LAMMPS-GUI: restart info for %1").arg(shortName));
-            // this is output from the info command, so it belongs with the log
-            viewlayout->addAuxiliaryView(infoviewer, ViewSlot::Log,
-                                         QString("Info: %1").arg(shortName));
-            ilist->info = infoviewer;
-            dumpinfo.remove();
-            // read_restart restores the pair style but not the kspace style, so a
-            // pair style that uses long-range Coulomb/dispersion would make the
-            // render "run 0" in the image viewer abort with "...requires a KSpace
-            // style". Probe with a silenced no-op run and let LAMMPS be the oracle:
-            // only when it reports that a KSpace style is required do we add the
-            // harmless "kspace_style zero" (which computes nothing but satisfies the
-            // requirement). Pair styles that do not use kspace are left as "none"
-            // (the read_restart default) -- adding a kspace style would itself error
-            // there (no per-atom charge / incompatible pair style). lastErrorMessage()
-            // both reads and clears the error, so the probe leaves LAMMPS clean.
-            QString kspaceerr;
-            {
-                StdoutSilencer guard;
-                lammps.command("run 0 post no");
-                kspaceerr = lammps.lastErrorMessage();
-            }
-            if (kspaceerr.contains("requires a KSpace style")) {
-                StdoutSilencer guard;
-                lammps.command("kspace_style zero 1.0e-6");
-            }
-            {
-                StdoutSilencer guard;
-                lammps.command(QString("write_data %1 pair ij noinit").arg(infodata));
-            }
-            auto *dataviewer = new FileViewer(
-                infodata, this, QString("LAMMPS-GUI: data file for %1").arg(shortName));
-            viewlayout->addAuxiliaryView(dataviewer, ViewSlot::Chart,
-                                         QString("Data: %1").arg(shortName));
-            ilist->data = dataviewer;
-            QFile(infodata).remove();
-            auto *inspect_image = new ImageViewer(fileName, &lammps, this);
-            inspect_image->setFont(font());
-            if (!dockedLayout())
-                inspect_image->setMinimumSize(Cfg::MINIMUM_WIDTH, Cfg::MINIMUM_HEIGHT);
-            viewlayout->addAuxiliaryView(inspect_image, ViewSlot::Chart,
-                                         QString("Image: %1").arg(shortName));
-            ilist->image = inspect_image;
-        }
+    auto reportError = [this](const QString &action, const QString &errmsg) {
+        critical(this, "LAMMPS-GUI Error", QString("<p>Error %1:</p>").arg(action),
+                 QString("<p><pre>%1</pre></p>").arg(errmsg));
+    };
+
+    // the folder of the restart file may not be writable
+    QTemporaryDir tmpdir(QDir::tempPath() + "/lammpsgui_inspectXXXXXX");
+    if (!tmpdir.isValid()) {
+        warning(this, "LAMMPS-GUI Warning",
+                "Cannot create a temporary folder:", tmpdir.errorString());
+        return;
     }
+
+    startLammps();
+    if (!lammps.isOpen()) return;
+    {
+        StdoutSilencer guard;
+        lammps.command("clear");
+        clearVariables();
+        lammps.command("read_restart " + quotedPath(fileName));
+    }
+    QString errmsg = lammps.lastErrorMessage();
+    if (!errmsg.isEmpty()) {
+        reportError("reading restart file", errmsg);
+        return;
+    }
+
+    purgeInspectList();
+    auto *ilist = new InspectData;
+    inspectList.append(ilist);
+
+    capturer->beginCapture();
+    lammps.command("info system group compute fix");
+    capturer->endCapture();
+    const QString infolog = tmpdir.filePath(shortName + ".info.log");
+    if (!saveTextFile(this, infolog, QString::fromStdString(capturer->getCapture()))) return;
+
+    auto *infoviewer =
+        new FileViewer(infolog, this, QString("LAMMPS-GUI: restart info for %1").arg(shortName));
+    // this is output from the info command, so it belongs with the log
+    viewlayout->addAuxiliaryView(infoviewer, ViewSlot::Log, QString("Info: %1").arg(shortName));
+    ilist->info = infoviewer;
+
+    // read_restart restores the pair style but not the kspace style, so a
+    // pair style that uses long-range Coulomb/dispersion would make the
+    // render "run 0" in the image viewer abort with "...requires a KSpace
+    // style". Probe with a silenced no-op run and let LAMMPS be the oracle:
+    // only when it reports that a KSpace style is required do we add the
+    // harmless "kspace_style zero" (which computes nothing but satisfies the
+    // requirement). Pair styles that do not use kspace are left as "none"
+    // (the read_restart default) -- adding a kspace style would itself error
+    // there (no per-atom charge / incompatible pair style). lastErrorMessage()
+    // both reads and clears the error, so the probe leaves LAMMPS clean.
+    const QString infodata = tmpdir.filePath(shortName + ".tmp.data");
+    {
+        StdoutSilencer guard;
+        lammps.command("run 0 post no");
+        if (lammps.lastErrorMessage().contains("requires a KSpace style"))
+            lammps.command("kspace_style zero 1.0e-6");
+        lammps.command(QString("write_data %1 pair ij noinit").arg(quotedPath(infodata)));
+    }
+    errmsg = lammps.lastErrorMessage();
+    if (errmsg.isEmpty()) {
+        auto *dataviewer =
+            new FileViewer(infodata, this, QString("LAMMPS-GUI: data file for %1").arg(shortName));
+        viewlayout->addAuxiliaryView(dataviewer, ViewSlot::Chart,
+                                     QString("Data: %1").arg(shortName));
+        ilist->data = dataviewer;
+    } else {
+        reportError("writing data file", errmsg);
+    }
+
+    auto *inspect_image = new ImageViewer(fileName, &lammps, this);
+    inspect_image->setFont(font());
+    if (!dockedLayout()) inspect_image->setMinimumSize(Cfg::MINIMUM_WIDTH, Cfg::MINIMUM_HEIGHT);
+    viewlayout->addAuxiliaryView(inspect_image, ViewSlot::Chart,
+                                 QString("Image: %1").arg(shortName));
+    ilist->image = inspect_image;
 }
 
 // write file and update CWD to its folder
@@ -1608,15 +1642,7 @@ void LammpsGui::stopRun()
 void LammpsGui::logUpdate()
 {
     progress->setValue(updateRunStatus());
-
-    if (logwindow) {
-        const auto text = capturer->getChunk();
-        if (!text.empty()) {
-            logwindow->moveCursor(QTextCursor::End);
-            logwindow->insertPlainText(decodeLog(text));
-            logwindow->moveCursor(QTextCursor::End);
-        }
-    }
+    updateLog();
 
     const int step = currentStep();
 
@@ -1633,6 +1659,19 @@ void LammpsGui::logUpdate()
     }
 
     updateSlideShow();
+}
+
+bool LammpsGui::updateLog()
+{
+    const auto text = capturer->getChunk();
+    if (text.empty()) return false;
+
+    if (logwindow) {
+        logwindow->moveCursor(QTextCursor::End);
+        logwindow->insertPlainText(decodeLog(text));
+        logwindow->moveCursor(QTextCursor::End);
+    }
+    return true;
 }
 
 // The captured output is a byte stream that reaches the log window in chunks
@@ -1673,11 +1712,30 @@ bool LammpsGui::prepareRelaunch()
 
 void LammpsGui::abortRun()
 {
-    if (!lammps.isRunning()) return;
+    if (!isBusy()) return;
+
+    status->setText("Waiting for LAMMPS to stop ...");
+    status->repaint();
+    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+
+    // Keep reading the output while waiting: LAMMPS blocks when the pipe is full, and
+    // would never finish.  Repeat the stop request, since a "clear" command in the
+    // input creates a new timer that does not know about it.
     stopRun();
-    runner->wait();
+    while (!runner->wait(updateLog() ? 0 : Cfg::STOP_POLL_INTERVAL))
+        if (lammps.isRunning()) stopRun();
+
+    // runDone() is still going to be called; without a runner it only cleans up
     runner->deleteLater();
     runner = nullptr;
+    QGuiApplication::restoreOverrideCursor();
+}
+
+void LammpsGui::setViewersBusy(bool busy)
+{
+    if (imagewindow) imagewindow->setBusy(busy);
+    for (const auto *item : std::as_const(inspectList))
+        if (auto *viewer = qobject_cast<ImageViewer *>(item->image)) viewer->setBusy(busy);
 }
 
 void LammpsGui::closeLammpsInstance()
@@ -1918,6 +1976,14 @@ void LammpsGui::finalizeChartData()
 
 void LammpsGui::runDone()
 {
+    // nobody is waiting for the result of a run that was ended by abortRun()
+    const bool aborted = !isBusy();
+    if (runner) {
+        runner->wait();
+        runner = nullptr;
+    }
+    setViewersBusy(false);
+
     if (logupdater) {
         logupdater->stop();
         delete logupdater;
@@ -1974,7 +2040,7 @@ void LammpsGui::runDone()
     if (success) {
         status->setText(dryRunActive ? "Input check passed." : Cfg::STATUS_READY);
         cpuuse->setText(Cfg::STATUS_ZERO_CPU);
-        if (dryRunActive)
+        if (dryRunActive && !aborted)
             information(this, "LAMMPS-GUI - Dry Run",
                         "<p>The input passed the dry run "
                         "(setup executed, no timesteps).</p><p>Check the Output window "
@@ -1982,10 +2048,11 @@ void LammpsGui::runDone()
     } else {
         status->setText("Failed.");
         textEdit->setHighlight(nline, true);
-        critical(this, "LAMMPS-GUI Error",
-                 dryRunActive ? "<p>Error during input dry run:</p>"
-                              : "<p>Error running LAMMPS:</p>",
-                 QString("<p><pre>%1</pre></p>").arg(errmsg));
+        if (!aborted)
+            critical(this, "LAMMPS-GUI Error",
+                     dryRunActive ? "<p>Error during input dry run:</p>"
+                                  : "<p>Error running LAMMPS:</p>",
+                     QString("<p><pre>%1</pre></p>").arg(errmsg));
     }
     dryRunActive = false;
     textEdit->setCursor(nline);
@@ -1997,7 +2064,7 @@ void LammpsGui::runDone()
 
 void LammpsGui::restartLammps()
 {
-    if (lammps.isRunning()) {
+    if (isBusy()) {
         warning(this, "LAMMPS-GUI Warning", "Must stop current run before relaunching LAMMPS");
         return;
     }
@@ -2203,7 +2270,7 @@ void LammpsGui::checkInput()
 
 void LammpsGui::doRun(bool use_buffer, bool dryrun)
 {
-    if (lammps.isRunning()) {
+    if (isBusy()) {
         warning(this, "LAMMPS-GUI Warning", "Must stop current run before starting a new run");
         return;
     }
@@ -2232,6 +2299,11 @@ void LammpsGui::doRun(bool use_buffer, bool dryrun)
     if (!use_buffer &&
         !confirmUnsavedChanges("Do you want to save the buffer before running LAMMPS?"))
         return;
+    if (!use_buffer && currentFile.isEmpty()) {
+        warning(this, "LAMMPS-GUI Warning",
+                "The editor buffer must be saved to a file before LAMMPS can run that file");
+        return;
+    }
 
     // undo a "shell cd" command of a previous run: relative paths in the input
     // refer to the folder of the input file
@@ -2326,6 +2398,7 @@ void LammpsGui::launchRunner(std::string input, std::string file, bool clearfirs
 
     connect(runner, &LammpsRunner::resultReady, this, &LammpsGui::runDone);
     connect(runner, &LammpsRunner::finished, runner, &QObject::deleteLater);
+    setViewersBusy(true);
     runner->start();
 
     QSettings settings;
@@ -2336,7 +2409,7 @@ void LammpsGui::launchRunner(std::string input, std::string file, bool clearfirs
 
 void LammpsGui::extendRun()
 {
-    if (lammps.isRunning()) {
+    if (isBusy()) {
         warning(this, "LAMMPS-GUI Warning", "Must stop the current run before extending it");
         return;
     }
@@ -2443,7 +2516,7 @@ void LammpsGui::adoptChartResult(ChartWindow *win, const QString &title)
 void LammpsGui::renderImage()
 {
     // LAMMPS is not re-entrant, so we can only query LAMMPS when it is not running
-    if (!lammps.isRunning()) {
+    if (!isBusy()) {
         startLammps();
         if (!lammps.extractSetting("box_exist")) {
             // there is no current system defined yet.
@@ -2683,7 +2756,7 @@ void LammpsGui::about()
     std::string details = "";
 
     // LAMMPS is not re-entrant, so we can only query LAMMPS when it is not running
-    if (!lammps.isRunning()) {
+    if (!isBusy()) {
         startLammps();
         capturer->beginCapture();
         lammps.command("info config styles");

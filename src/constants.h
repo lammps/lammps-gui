@@ -74,6 +74,7 @@ constexpr int PREFERENCES_HEIGHT = 500; ///< Preferences dialog default height i
 constexpr int DATA_UPDATE_INTERVAL_MIN      = 1;    ///< Min log/data update interval
 constexpr int DATA_UPDATE_INTERVAL_MAX      = 1000; ///< Max log/data update interval
 constexpr int DATA_UPDATE_INTERVAL_DEFAULT  = 10;   ///< Default log/data update interval
+constexpr int STOP_POLL_INTERVAL            = 20;   ///< Output polling while LAMMPS stops (ms)
 constexpr int CHART_UPDATE_INTERVAL_MIN     = 1;    ///< Min chart update interval
 constexpr int CHART_UPDATE_INTERVAL_MAX     = 5000; ///< Max chart update interval
 constexpr int CHART_UPDATE_INTERVAL_DEFAULT = 500;  ///< Default chart update interval

@@ -661,8 +661,7 @@ void CodeEditor::contextMenuEvent(QContextMenuEvent *event)
                       &CodeEditor::uncommentLine);
     }
     menu->addSeparator();
-    LammpsWrapper *lammps = &gui->lammps;
-    if (lammps->isRunning()) {
+    if (gui->isBusy()) {
         addMenuAction(menu, "Stop LAMMPS", ":/icons/process-stop.svg", gui, &LammpsGui::stopRun);
     } else {
         addMenuAction(menu, "Run LAMMPS from Editor Buffer", ":/icons/system-run.svg", gui,
