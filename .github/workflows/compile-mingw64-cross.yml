@@ -56,7 +56,7 @@ jobs:
             texlive-collection-latexextra \
             texlive-collection-fontsrecommended \
             latexmk \
-            wget \
+            curl \
             dos2unix \
             binutils \
             gzip \

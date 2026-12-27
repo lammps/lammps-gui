@@ -17,14 +17,14 @@ DESTDIR=${DESTDIR} cmake --install .  --prefix "/" || exit 1
 # no static libs needed
 rm -rvf ${DESTDIR}/lib ${DESTDIR}/bin/liblammps.dll
 # download a precompiled LAMMPS library dll
-wget -O liblammps.dll https://download.lammps.org/lammps-gui/liblammps.dll || exit 1
+curl -f -L -o liblammps.dll https://download.lammps.org/lammps-gui/liblammps.dll || exit 1
 mv -v liblammps.dll ${DESTDIR}/bin/
 # download ffmpeg and gzip
-wget -O ffmpeg-win64.exe.gz https://download.lammps.org/thirdparty/ffmpeg-win64.exe.gz || exit 1
+curl -f -L -o ffmpeg-win64.exe.gz https://download.lammps.org/thirdparty/ffmpeg-win64.exe.gz || exit 1
 gunzip -f ffmpeg-win64.exe.gz || exit 1
 mv ffmpeg-win64.exe ${DESTDIR}/bin/ffmpeg.exe
 ${SRCDIR}/packaging/sign.sh ${DESTDIR}/bin/ffmpeg.exe || exit 1
-wget -O gzip.exe.gz https://download.lammps.org/thirdparty/gzip.exe.gz || exit 1
+curl -f -L -o gzip.exe.gz https://download.lammps.org/thirdparty/gzip.exe.gz || exit 1
 gunzip -f gzip.exe.gz || exit 1
 mv gzip.exe ${DESTDIR}/bin/
 ${SRCDIR}/packaging/sign.sh ${DESTDIR}/bin/gzip.exe || exit 1

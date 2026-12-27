@@ -81,12 +81,17 @@
           <li>small tweaks to slideshow and imageviewer</li>
           <li>various improvements for packaging, testing and CI</li>
           <li>updates and corrections to documentation, README and similar files, and AI agent instructions</li>
+          <li>replace remaining use of wget with curl</li>
+          <li>various updates for charts display and plotting and for importing and exporting data</li>
+          <li>apply changed chart colors in the Preferences to charts that are already open</li>
+          <li>avoid crashes and garbled labels with invalid user supplied axis formats</li>
+          <li>correct run count and modified status in the main window title</li>
         </ul>
       </description>
     </release>
     <release version="3.1.4" timestamp="1794736457">
       <description>
-        Release withdrawn
+        <p>Release withdrawn</p>
       </description>
     </release>
     <release version="3.1.3" timestamp="1794620121">
