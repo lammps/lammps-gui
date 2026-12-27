@@ -406,6 +406,8 @@ ShellAliases Class
    :members:
    :protected-members:
 
+.. doxygentypedef:: ShellAlias
+
 -----
 
 ShellPrompt Class

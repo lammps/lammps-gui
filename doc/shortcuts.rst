@@ -117,7 +117,8 @@ available (on macOS use the Command key instead of Ctrl/Control).
 Further keybindings of the editor window `are documented with the Qt
 documentation
 <https://doc.qt.io/qt-6/qplaintextedit.html#editing-key-bindings>`_.  In
-case of conflicts the list above takes precedence.
+case of conflicts the list above takes precedence.  The `Ctrl-W` (Close
+Window) shortcut applies to all windows except for the main window.
 
 All other windows only support a subset of the keyboard shortcuts listed
 above.  Typically, the shortcuts `Ctrl-/` (Stop Run), `Ctrl-W` (Close
@@ -157,4 +158,6 @@ That layout also has keyboard shortcuts for moving between the panels:
   focus there instead of hiding it, and pressing it again -- with the
   focus in the panel by then -- hides it as before.  With individual
   windows the shortcut toggles the window as it always has, since there
-  the stacking and the focus belong to the window manager.
+  the stacking and the focus belong to the window manager.  An exception
+  is the shortcut for the *Command window* (`Ctrl-Shift-X`), which only
+  opens it or returns to it, but does not hide it, in either layout.

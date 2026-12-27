@@ -190,11 +190,13 @@ use cases are continuing a run that was stopped (e.g. after writing a
 restart file first), or extending a run that did not produce enough
 frames for a smooth animation or enough data for a plot.
 
-The *Relaunch LAMMPS Instance* entry will destroy the current LAMMPS thread
-and free its data and then create a new thread with a new LAMMPS
-instance.  This is usually not needed, since LAMMPS-GUI tries to detect
-when this is needed and does it automatically.  This is available
-in case it missed something and LAMMPS behaves in unexpected ways.
+The *Relaunch LAMMPS Instance* entry will close the current LAMMPS
+instance and free its data.  A new instance is then created by the next
+action that requires one, for example a run.  This is not possible while
+LAMMPS is running.  It is usually not needed, since LAMMPS-GUI tries to
+detect when a new instance is required and does it automatically.  This
+is available in case it missed something and LAMMPS behaves in unexpected
+ways.
 
 .. index:: Check Input
 
@@ -202,23 +204,24 @@ in case it missed something and LAMMPS behaves in unexpected ways.
    :align: right
    :width: 50%
 
-The *Check Input via Heuristics* entry (keyboard shortcut `Ctrl-K`)
-runs a fast static check of the editor buffer and reports its findings
-in a dialog: unknown commands and style names (validated against the
-loaded LAMMPS library), unbalanced quotes, dangling line continuations,
+The *Check Input via Heuristics* entry (keyboard shortcut `Ctrl-K`) runs
+a fast static check of the editor buffer and reports its findings in a
+dialog: unknown commands and style names (validated against the loaded
+LAMMPS library), unbalanced quotes, dangling line continuations,
 variables used before they are defined, references to undefined groups,
 references to computes, fixes, or variables that are defined nowhere in
 the buffer, missing input files, missing required arguments, and
 non-numeric arguments where strictly numeric values are required.  When
 no problems are found, a corresponding message is shown; otherwise the
-cursor moves to the first finding.  The same check runs automatically
-before every run (this can be disabled in the *Editor Settings* of the
-*Preferences* dialog); in that case only error-level findings trigger a
-dialog asking whether to run anyway, while the number of warnings is
-only noted in the status bar after the run.  The checker is designed to avoid false alarms: any
-word containing a ``$`` substitution is exempt from checking, and
-script features that make static analysis unreliable (include files,
-jump loops, if/then commands, python scripting, shell commands, restart
+cursor moves to the first error, or to the first warning if there are no
+errors.  The same check runs automatically before every run (this can be
+disabled in the *Editor Settings* of the *Preferences* dialog); in that
+case only error-level findings trigger a dialog asking whether to run
+anyway, while the number of warnings is only noted in the status bar
+after the run.  The checker is designed to avoid false alarms: any word
+containing a ``$`` substitution is exempt from checking, and script
+features that make static analysis unreliable (include files, jump
+loops, if/then commands, python scripting, shell commands, restart
 files, runtime plugins) disable the affected groups of checks.
 
 The *Check Input via Dry Run* entry (keyboard shortcut `Ctrl-Shift-K`)
@@ -266,7 +269,10 @@ value in the editor is surrounded by a thin frame as a reminder
 that the input script line is not what LAMMPS will use.  Values
 from the dialog are passed to LAMMPS before the input script runs,
 so they take precedence over ``variable ... index`` commands in the
-input, exactly like the ``-var`` command line flag to LAMMPS.
+input, exactly like the ``-var`` command line flag to LAMMPS.  Since the
+variables are set when the LAMMPS instance is created, closing the dialog
+with *OK* stops a simulation that is still running and closes the current
+LAMMPS instance.
 
 The *Create Image* entry will send a `dump image
 <https://docs.lammps.org/dump_image.html>`_ command to the LAMMPS
@@ -305,7 +311,8 @@ window instead of windows of their own, and the same entries show and
 hide the panels.  The *Image Window* entry first creates a snapshot
 image, like *Create Image* in the *Run* menu, when there is none yet.
 Whether the *Output*, *Charts*, and *Slide Show* windows are shown by
-default can be changed in the *Preferences* dialog.
+default can be changed in the *Preferences* dialog.  Showing or hiding
+the *Output* or *Charts* window from this menu changes that default, too.
 
 With that layout the menu also has the *Next Panel* (`F6`) and
 *Previous Panel* (`Shift-F6`) entries, which move the keyboard focus
@@ -317,6 +324,8 @@ manager's job.
 The *View* menu is also where the *Preferences* dialog is opened
 (keyboard shortcut `Ctrl-P`), and where all stored preferences and
 settings can be deleted, so they are reset to their default values.
+The reset is done at once, without asking for confirmation, and
+LAMMPS-GUI must be restarted for all of the default values to be used.
 Resetting the preferences also deletes a LAMMPS shared library that was
 previously downloaded into the configuration folder; the library files
 for all supported platforms are removed in case the configuration
@@ -355,9 +364,10 @@ choose in which folder you want to work, whether you want that folder to
 be wiped of *any* files, whether you want to download the solution
 files (which can be large) to a ``solution`` sub-folder, and whether you
 want the corresponding tutorial's online version opened in your web
-browser.  The dialog will then start downloading the files requested
-(download progress is reported in the status line) and load the first
-input file for the selected session into LAMMPS-GUI.
+browser (if there is one).  The dialog will then start downloading the
+files requested, while the progress is shown in a dialog with a *Cancel*
+button, and load the first input file for the selected session into
+LAMMPS-GUI.
 
 Should individual tutorial files fail to download, the remaining files
 are still fetched, and a dialog afterwards lists the files that are

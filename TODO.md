@@ -23,6 +23,6 @@ LAMMPS-GUI TODO list:
 
 ## Write "wizard" dialogs for bootstrapping simulations
   this could be used for beginners to create an input file template for
-  a few typical use scenarios (could perhaps use some LLM based KI to
+  a few typical use scenarios (could perhaps use some LLM based AI to
   look up suggestions for answers?).
 

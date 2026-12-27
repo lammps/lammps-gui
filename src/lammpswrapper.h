@@ -267,20 +267,10 @@ public:
     [[nodiscard]] bool hasError() const;
 
     /**
-     * @brief Get the last error message from LAMMPS
-     * @param errorbuf Buffer to store error message
-     * @param buflen Length of buffer
-     * @return Error type code
-     */
-    int getLastErrorMessage(char *errorbuf, int buflen);
-
-    /**
      * @brief Get the last error message from LAMMPS as a string
      * @return The error text, or an empty string if no error is pending
      *
-     * Convenience wrapper around getLastErrorMessage() that manages the
-     * character buffer internally. Retrieving the message also clears the
-     * pending error state in LAMMPS.
+     * Retrieving the message also clears the pending error state in LAMMPS.
      */
     QString lastErrorMessage();
 
@@ -354,6 +344,7 @@ private:
     int idName(const char *idtype, int idx, char *buf, int buflen);
     int styleName(const char *keyword, int idx, char *buf, int buflen);
     int variableInfo(int idx, char *buf, int buflen);
+    int getLastErrorMessage(char *buf, int buflen);
     /// @}
 
     void *lammps_handle; ///< Handle to LAMMPS instance

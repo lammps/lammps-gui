@@ -107,18 +107,19 @@ General Settings
      inspected data file or image, a slide show of image or movie files
      opened with *View Image or Movie File(s)...*, and a plot made with
      *Plot Data File...* all become further tabs of the group on the
-     right, and are closed from their own *File* menu.  A panel that
-     shares its area with another is named by its tab, one that is alone
-     by a title bar.  The proportions are kept when the main window is
-     resized and restored in the next session, and the main window
-     remembers a size of its own for each of the two layouts.  Changing
-     this setting relaunches LAMMPS-GUI.  A single session can be
-     started in either layout without changing this setting, with the
-     ``-j`` or ``-w`` :ref:`command-line flag <command-line-options>`.
-     In the combined window the views do not remember individual window
-     sizes, and a keyboard shortcut that a view shares with the main
-     window (for example ``Ctrl-S``) is left to the main window, so only
-     its menu entry remains for the view.
+     right, and are closed from their own *File* menu.  Only the system
+     information from an inspected restart file is added to the group at
+     the bottom.  A panel that shares its area with another is named by
+     its tab, one that is alone by a title bar.  The proportions are
+     kept when the main window is resized and restored in the next
+     session, and the main window remembers a size of its own for each
+     of the two layouts.  Changing this setting relaunches LAMMPS-GUI.
+     A single session can be started in either layout without changing
+     this setting, with the ``-j`` or ``-w`` :ref:`command-line flag
+     <command-line-options>`.  In the combined window the views do not
+     remember individual window sizes, and a keyboard shortcut that a
+     view shares with the main window (for example ``Ctrl-S``) is left
+     to the main window, so only its menu entry remains for the view.
    - **Include citation details:** when checked, full citation info will be
      included in the Output window.  This is equivalent to using ``-cite
      screen`` on the command-line.
@@ -176,31 +177,37 @@ General Settings
      LAMMPS shared library, is not canceled prematurely.
    - **Path to LAMMPS Shared Library File:** this option is only visible
      when LAMMPS-GUI was compiled to load the LAMMPS library at runtime
-     instead of being linked to it directly.  Using the *Browse...* button
-     or by changing the text, a different shared library file with a
-     different compilation of LAMMPS with different settings or from a
-     different version can be loaded.  The accompanying *Download LAMMPS
-     shared library...* button retrieves a pre-built LAMMPS shared library
-     from the LAMMPS web server; it is disabled for LAMMPS-GUI executables
-     compiled with MSVC, for which no compatible pre-built library
-     exists.  After changing this setting, LAMMPS-GUI
-     needs to be re-launched.  With an empty path LAMMPS-GUI searches for
-     the library in the standard locations when it starts.  This setting is remembered separately for
-     each compiler toolchain LAMMPS-GUI was built with, so for example an
-     MSVC build and a MinGW build on the same machine each keep their own
-     library: a library built against a different C runtime loads and runs,
-     but its screen output would silently bypass the Output window.
+     instead of being linked to it directly.  Using the *Browse...*
+     button or by changing the text, a different shared library file
+     with a different compilation of LAMMPS with different settings or
+     from a different version can be loaded.  The accompanying *Download
+     LAMMPS shared library...* button retrieves a pre-built LAMMPS
+     shared library from the LAMMPS web server; it is disabled for
+     LAMMPS-GUI executables compiled with MSVC, for which no compatible
+     pre-built library exists.  After changing this setting, LAMMPS-GUI
+     relaunches itself when the dialog is closed with *OK*.  A library
+     selected with the *Browse...* or the *Download LAMMPS shared
+     library...* button is stored immediately and thus will also be used
+     on the next start when the dialog is closed with *Cancel*.  With an
+     empty path LAMMPS-GUI searches for the library in the standard
+     locations when it starts.  This setting is remembered separately
+     for each compiler toolchain LAMMPS-GUI was built with, so for
+     example an MSVC build and a MinGW build on the same machine each
+     keep their own library: a library built against a different C
+     runtime loads and runs, but its screen output would silently bypass
+     the Output window.
    - **Command window shell:** selects the command interpreter that the
      :ref:`Command window <commandwindow>` starts, from a list of the
-     shells installed on the machine: on Unix-like systems the entries of
-     ``/etc/shells`` that are actual shells (not ``nologin`` or a
+     shells installed on the machine: on Unix-like systems the entries
+     of ``/etc/shells`` that are actual shells (not ``nologin`` or a
      terminal multiplexer), on Windows ``cmd.exe``, PowerShell, and a
      ``bash.exe`` from an installation such as Git for Windows, when
-     present.  A shell listed under more than one path (for example under
-     both ``/bin`` and ``/usr/bin``) is offered only once.  The default is the user's default shell (``SHELL`` on
-     Unix-like systems, ``COMSPEC`` on Windows).  A change takes effect
-     when the next shell starts: when the Command window is first opened,
-     or on its *File* > *Restart Shell*.
+     present.  A shell listed under more than one path (for example
+     under both ``/bin`` and ``/usr/bin``) is offered only once.  The
+     default is the user's default shell (``SHELL`` on Unix-like
+     systems, ``COMSPEC`` on Windows).  A change takes effect when the
+     next shell starts: when the Command window is first opened, or on
+     its *File* > *Restart Shell*.
 
 Accelerators
 ^^^^^^^^^^^^
@@ -229,6 +236,11 @@ styles should be accelerated (i.e., run PPPM entirely on the CPU, which
 sometimes leads to better overall performance).  Whether settings can be
 changed depends on which accelerator package is chosen (or "None").
 
+Since these settings are passed to LAMMPS as command-line flags, changing
+them stops a simulation that is still running and closes the current
+LAMMPS instance when the dialog is closed with *OK*.  The same applies to
+the *Echo input to output buffer* and *Include citation details* settings.
+
 .. _image_preferences:
 
 Snapshot Image
@@ -255,7 +267,7 @@ drawn as a colored set of sticks.  Furthermore, the diameter of the
 sticks and their color can be set. Similarly, the **Show Axes** option
 selects whether a representation of the three system axes will be drawn
 or not (as colored and labeled arrows).  In addition, the axes length
-and diameter can be set in fractions of the image size.  The **VDW
+and diameter can be set in fractions of the box size.  The **VDW
 Style** checkbox selects whether atoms are represented by space filling
 spheres when checked or by smaller spheres and sticks.  The **Dynamic
 Bonds** checkbox selects whether bonds between atoms shall be

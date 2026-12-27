@@ -3193,6 +3193,9 @@ void LammpsGui::preferences()
         // re-rendering then would only produce a spurious error about the
         // missing simulation box
         if (imagewindow && hasSystemState()) imagewindow->createImage();
+        // this includes plots of data files and post-processing results
+        for (QWidget *widget : QApplication::allWidgets())
+            if (auto *chart = qobject_cast<ChartWindow *>(widget)) chart->refreshColors();
         settings.beginGroup(Keys::GROUP_REFORMAT);
         textEdit->setReformatOnReturn(settings.value(Keys::RETURN, false).toBool());
         textEdit->setAutoComplete(settings.value(Keys::AUTOMATIC, true).toBool());

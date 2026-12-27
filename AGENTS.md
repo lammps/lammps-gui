@@ -51,6 +51,9 @@ ctest --test-dir build -R HelpersTest --output-on-failure
 ctest --test-dir build -R Framebuffer --output-on-failure   # GUI tests need Xvfb + screenshooter
 ```
 
+In plugin mode, the GUI tests also need a LAMMPS shared library, e.g. as
+`build/test/liblammps.so.0` (see `doc/testing.rst`).
+
 **Test categories:**
 - `test_*` executables — C++ unit tests (GoogleTest, fetched via FetchContent), one per tested module
 - `CommandLine.*` — command-line flag smoke tests
@@ -72,7 +75,7 @@ File headers use `// -*- c++ -*-` Emacs mode line; maintain it on new files.
 - **Doxygen comments on all new public APIs.** Use `/** @brief ... */` Javadoc style for classes and methods; `///< description` for member variables. See `src/lammpsgui.h` for a comprehensive example.
 - **New public classes need a `.. doxygenclass::` entry in `doc/api_reference.rst`.** The `helpers.h` block uses `.. doxygenfile:: helpers.h :sections: func`, which renders only *free functions*, so a new helper class (e.g. an RAII guard) is otherwise missing from the generated API docs.
 - **Documentation changes in American English with plain ASCII characters** (no typographic quotes, em-dashes as `--`, etc.).
-- **New `.cpp`/`.h` files must be added to `PROJECT_SOURCES`** in `cmake/Sources.cmake`. Qt's `AUTOMOC` handles `moc` generation automatically, but the file must be listed there. The top-level `CMakeLists.txt` holds only the configuration options and the executable target; the remaining build logic lives in include files under `cmake/` (Platform, Sources, Testing, Sanitizer, Documentation, Packaging).
+- **New `.cpp`/`.h` files must be added to `PROJECT_SOURCES`** in `cmake/Sources.cmake`. Qt's `AUTOMOC` handles `moc` generation automatically, but the file must be listed there. The top-level `CMakeLists.txt` holds only the configuration options and the executable target; the remaining build logic lives in include files under `cmake/` (Platform, Sources, Testing, Sanitizer, Documentation, Packaging, Signing).
 
 ## Architecture
 
@@ -111,7 +114,7 @@ main.cpp
 
 **Auto-completion.** `CodeEditor` maintains a separate `QCompleter` instance for each LAMMPS command category (fix styles, compute styles, pair styles, etc.). Completions are populated from style lists queried from `LammpsWrapper` after LAMMPS is initialized, plus static tables embedded as Qt resources.
 
-**Resources.** `resources/lammpsgui.qrc` embeds icons, `help_index.table` (maps LAMMPS commands to doc URLs), `image_style.table` (dump image options), and `lammps_internal_commands.txt`. The `.table` files are plain text and have companion shell scripts (`update-help-index.sh`, `update-image-styles.sh`) to regenerate them from a LAMMPS source tree.
+**Resources.** `resources/lammpsgui.qrc` embeds icons, `help_index.table` (maps LAMMPS commands to doc URLs), `image_style.table` (dump image options), `command_specs.table` (category and argument roles of LAMMPS commands for the syntax highlighting and the input check), and `lammps_internal_commands.txt`. The `.table` files are plain text. The first two have companion shell scripts (`update-help-index.sh`, `update-image-styles.sh`) to regenerate them from a LAMMPS source tree; `command_specs.table` is edited by hand.
 
 **Constants and settings keys.** `src/constants.h` holds two intentionally short, internal namespaces: `Cfg` (application-wide magic numbers and repeated string literals -- UI dimensions, update intervals, resource paths, version constants) and `Keys` (every persisted QSettings key and group name). New hardcoded values and any new QSettings key go there. Reference them qualified -- `Cfg::PREFERENCES_WIDTH`, `Keys::ZOOM` -- never via `using namespace`/aliases: the namespaces are deliberately terse so the qualifier stays cheap, and the `Keys::` prefix keeps the generic key names (e.g. `NAME`, `TYPE`, `ID`) readable and collision-free. A mistyped settings key is then a compile error, not a silently lost setting.
 
@@ -145,8 +148,9 @@ wrapper are the templates to copy:
 Avoid `QString -> std::string -> QString` round-trips. `splitLine` now
 parses the `QString` directly (via `utf16()`) and returns a `QStringList`;
 the `toStdString()` calls that remain sit at genuine boundaries to
-std::string-only subsystems (`LeptonMini`, `plotaxismath`, the LAMMPS
-runner) rather than being gratuitous conversions.
+std::string-only code (`LeptonMini`, `plotaxismath`, the LAMMPS runner
+and its command-line arguments, the `std::string` keyed maps of the image
+viewer) rather than being gratuitous conversions.
 
 **Match the existing modern-C++ baseline.** This code already uses
 `nullptr`, `auto`, range-based `for`, `override`, `constexpr`, `= default`,
@@ -158,29 +162,6 @@ idiom and is fine). Use `static_cast` rather than C-style casts, the
 function-pointer `connect()` form (never `SIGNAL()`/`SLOT()` strings), and
 `enum class` for new internal enumerations that do not need implicit `int`
 interop with the LAMMPS API.
-
-## AI-assistant feature (exploratory — temporary feature branch)
-
-We are adding an AI assistant to the GUI frontend of this physics-simulation
-software. Work is exploratory: build a **minimal** implementation first to probe
-workflow options, then decide a fuller architecture and implement interactively.
-
-**Before working on this feature, read `doc/ai-assistant-design.md`** — it is
-the durable design memory (provider abstraction, RAG, reliability via
-verification, tool-calling file generation, the wizard/expert-system model, the
-probe verify-repair loop, and the case-based learning approach). Treat its
-decisions and caveats as binding unless we explicitly revise them here.
-
-### Non-negotiables for this feature
-
-- The assistant produces a **starting point, not a validated solution.**
-- Structural correctness comes from **vetted templates** and **executable
-  verification (the simulator as oracle)** — never from the model's unaided
-  judgment.
-- **Treat all model-generated files as untrusted**; validate before loading.
-- **Never hardcode or commit API keys.**
-- Prefer **deterministic checks/lookup tables** for known cases; use the LLM for
-  the fuzzy long tail and explanation.
 
 ### Source layout notes (non-obvious only)
 
@@ -205,3 +186,26 @@ the file headers for specifics. What the names alone don't tell you:
 - `CommandWindow` is not a terminal emulator: no PTY, `TERM=dumb`, one
   persistent `$SHELL`/`%COMSPEC%` process, cwd tracked via a sentinel;
   `ShellAliases` restores aliases lost to non-interactive shells.
+
+## AI-assistant feature (exploratory — temporary feature branch)
+
+We are adding an AI assistant to the GUI frontend of this physics-simulation
+software. Work is exploratory: build a **minimal** implementation first to probe
+workflow options, then decide a fuller architecture and implement interactively.
+
+**Before working on this feature, read `doc/ai-assistant-design.md`** — it is
+the durable design memory (provider abstraction, RAG, reliability via
+verification, tool-calling file generation, the wizard/expert-system model, the
+probe verify-repair loop, and the case-based learning approach). Treat its
+decisions and caveats as binding unless we explicitly revise them here.
+
+### Non-negotiables for this feature
+
+- The assistant produces a **starting point, not a validated solution.**
+- Structural correctness comes from **vetted templates** and **executable
+  verification (the simulator as oracle)** — never from the model's unaided
+  judgment.
+- **Treat all model-generated files as untrusted**; validate before loading.
+- **Never hardcode or commit API keys.**
+- Prefer **deterministic checks/lookup tables** for known cases; use the LLM for
+  the fuzzy long tail and explanation.

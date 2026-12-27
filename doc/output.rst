@@ -21,7 +21,7 @@ Monitoring LAMMPS output
    window or the tab in the upper right or bottom part of the combined
    window.  Screenshots are of the individual windows.
 
-   The behavior for both modes is largely the same with two exceptions:
+   The behavior for both modes is largely the same with three exceptions:
 
    1. There can be only one menu bar, so the displayed menu bar is that
       of the section / tab that currently has the focus. If access to
@@ -32,6 +32,12 @@ Monitoring LAMMPS output
    2. The *Image Viewer* and *Slide Show* windows lose the auto-resize
       option to show the image without scroll bars if the screen size
       supports it.
+   3. In the combined window, the keyboard shortcuts of the main window
+      take precedence over those of the individual sections with the same
+      keys.  For example, `Ctrl-S` always saves the input file and
+      `Ctrl-N` always creates a new input file.  The corresponding
+      functions of the sections are available from their menus.  See also
+      the list of :ref:`keyboard shortcuts <shortcuts>`.
 
 ------
 
@@ -75,13 +81,14 @@ shown or hidden at any time from the *View* menu.
 The text in the *Output* window is read-only and cannot be modified, but
 keyboard shortcuts to select and copy all or parts of the text can be
 used to transfer text to another program. Also, the keyboard shortcut
-`Ctrl-S` (`Command-S` on macOS) is available to save the *Output* buffer to a
-file.  The window has a *File* menu carrying these functions, followed
-by the application-wide *Run*, *View*, *Tutorials*, and *About* menus
-that every output window shows, so a run can be started or stopped from
-here as well.  The "Select All" and "Copy" functions, as well as a "Save
-Log to File" option are also available from a context menu by clicking
-with the right mouse button into the *Output* window text area.
+`Ctrl-S` (`Command-S` on macOS) is available to save the *Output* buffer
+to a file.  The window has a *File* menu to save or export the text and
+to jump to the next warning, followed by the application-wide *Run*,
+*View*, *Tutorials*, and *About* menus that every output window shows,
+so a run can be started or stopped from here as well.  The "Select All"
+and "Copy" functions, as well as a "Save Log to File" option are also
+available from a context menu by clicking with the right mouse button
+into the *Output* window text area.
 
 .. image:: JPG/lammps-gui-yaml.png
    :align: center
@@ -137,19 +144,20 @@ which means that the smoothing window includes 10 points each to the
 left and the right of the current data point for a total of 21 points
 and a fourth order polynomial is fitted to the data in the window.
 
-The "Title:" and "Y-Axis:" input boxes let you edit the text shown as the
-plot title and the y-axis label, respectively.  The text entered in the
-"Title:" box is applied to *all* charts, while the "Y-Axis:" text changes
-only the y-axis label of the currently *selected* plot.  In standalone
+The "Title:" and "Y-Axis:" input boxes let you edit the text shown as
+the plot title and the y-axis label, respectively.  The text entered in
+the "Title:" box is applied to *all* charts, while the "Y-Axis:" text
+changes only the y-axis label of the currently *selected* plot and also
+the name of its data in the legend and in exported files.  In standalone
 plot mode (when plotting an external data file), an additional "X-Axis:"
 input box is shown between "Title:" and "Y-Axis:" and sets the x-axis
 label for all charts.  The "Units:" and "Norm:" fields show the `units
 <https://docs.lammps.org/units.html>`_ setting of the simulation and
 whether its thermodynamic output is normalized (see `thermo_modify norm
-<https://docs.lammps.org/thermo_modify.html>`_); they are for information
-only.  The "X:" and "Y:" range sliders on the second row narrow the
-displayed part of the x- and y-axis range, so that a region of the plot
-can be magnified.
+<https://docs.lammps.org/thermo_modify.html>`_); they are for
+information only.  The "X:" and "Y:" range sliders on the second row
+narrow the displayed part of the x- and y-axis range, so that a region
+of the plot can be magnified.
 
 The window title shows the current run number that this chart window
 corresponds to.  Same as for the *Output* window, the chart window is
@@ -189,7 +197,7 @@ field.  A series that carries x values of its own that do not match, as an added
 generally does, is left out rather than resampled.
 
 Thermo output data from successive run commands in the input script is
-combined into a single data set unless the format, number, or names of
+combined into a single data set unless the number or names of the
 output columns are changed with a `thermo_style
 <https://docs.lammps.org/thermo_style.html>`_ or a `thermo_modify
 <https://docs.lammps.org/thermo_modify.html>`_ command, or the current
@@ -246,7 +254,9 @@ the raw data as faint points and the smoothed curve as a bold line.  The
 every series of the chart that has them (only imported data can, see
 :ref:`importing fix ave/\* output <aveimport>`); they are drawn in
 their own color so that they stay readable where they overlap the curve
-they belong to.  The defaults for all three groups are in the *Charts
+they belong to.  The *Processed data* settings only apply to smoothed
+data; the curves from :ref:`post-processing <postprocess>` are always
+drawn as red lines.  The defaults for all three groups are in the *Charts
 Settings* tab of the *Preferences* dialog.  The
 *Legend* placement selector in the same dialog adds an in-plot legend
 that lists the visible named series; it can be turned *Off* or anchored
@@ -287,6 +297,8 @@ or a fitted value.
 .. index:: fourier transform
 .. index:: spectral density
 .. index:: structure factor
+
+.. _postprocess:
 
 Post-process data
 -----------------
@@ -549,21 +561,25 @@ How the bars are drawn -- their color and line width -- is set in the
 *Chart Style...* dialog of the chart window, and its defaults are in the
 *Charts Settings* tab of the *Preferences* dialog.
 
-Which reduction the dialog starts on depends on the format.  A histogram
-or a correlation function starts out averaged over the whole file, since
-its evolution over time is rarely what is wanted.  A correlator that
-accumulates over the whole run does not: for ``fix ave/correlate/long``,
-and for ``fix ave/correlate`` with ``ave running``, every block is a
-successive estimate of the same quantity rather than an independent
-sample of it, so averaging the blocks would be statistically wrong and
-the last block is the answer.  That case is recognized from a sample
-count that grows from block to block.
+Which reduction the dialog starts on depends on the format.  A
+histogram, a correlation function, or a one-dimensional ``fix
+ave/chunk`` profile starts out averaged over the whole file, since its
+evolution over time is rarely what is wanted.  The vector output of
+``fix ave/time`` and files that are not recognized start on a single
+block, which is the last one in the file.  A correlator that accumulates
+over the whole run does not: for ``fix ave/correlate/long``, and for
+``fix ave/correlate`` with ``ave running``, every block is a successive
+estimate of the same quantity rather than an independent sample of it,
+so averaging the blocks would be statistically wrong and the last block
+is the answer.  That case is recognized from a sample count that grows
+from block to block.
 
 The columns that are preselected also follow from the format: the bin
 coordinate against the *normalized* bin count for a histogram (the
 per-block totals differ, so that is the column that may be averaged),
 the time delta against the correlation columns for a correlation
-function.
+function, and the row number against all other columns for the vector
+output of ``fix ave/time``.
 
 A ``fix ave/chunk`` file is preselected only when its chunks form a
 *profile*, that is when they vary along a single coordinate: a chart has
@@ -582,7 +598,8 @@ The *Format* combo shows what the file was recognized as, and can be
 corrected.  Recognition uses the file's own header comments, which the
 ``title1``, ``title2`` and ``title3`` keywords let you replace, so it
 can be wrong; when the headers are missing the format is recovered from
-the block structure instead.  Correcting the format only moves the
+the block structure instead, except for ``fix ave/chunk`` files, which are
+then shown as *generic block data*.  Correcting the format only moves the
 preselected reduction and columns.  It never reinterprets the data,
 which was read before the dialog opened, and no reduction ever discards
 a column -- a misrecognized file plots just as completely, only with
@@ -607,7 +624,11 @@ energy in a liquid LJ model.  This uses the following input with `fix
 ave/time <https://docs.lammps.org/fix_ave_time.html>`_ and `fix
 ave/histo <https://docs.lammps.org/fix_ave_histo.html>`_ where the first
 block of averaged data is skipped as equilibration data and the rest is
-presented as a plot of the average with standard deviation:
+presented as a plot of the average.  For both files, the first block of the
+*Average blocks* range must be set to 2.  For the file with g(r), *Average
+blocks* must be selected first, since the vector output of ``fix ave/time``
+starts on a single block, and the column with the distance must be chosen as
+the x axis:
 
 .. code-block:: LAMMPS
 
@@ -744,8 +765,8 @@ that are directories.  Only
 that directory is offered, and only plain names: there is no completion
 across a path, and none of what the shell itself would complete, since
 the shell never sees the line until it is entered.  The list is taken
-again whenever the shell changes directory, and each time completion
-starts on a new argument, so a file a command has just written is
+again whenever the shell changes directory, and each time the first
+argument of a command is typed, so a file a command has just written is
 offered without reopening the panel.
 
 When a single name matches, *Tab* completes it outright and no list

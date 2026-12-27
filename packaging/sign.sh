@@ -3,7 +3,7 @@
 # Usage: sign.sh <file> [more files...]
 #
 # Config via environment:
-#   SIGN_PFX       path to pfx        (default: ~/.codesign/codesign.pfx)
+#   SIGN_PFX       path to pfx        (default: ~/.codesign/lammps-gui.pfx)
 #   SIGN_PASSWORD  pfx password      (required)
 #   SIGN_NAME      program name shown in the signature
 #   SIGN_URL       project URL shown in the signature

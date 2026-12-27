@@ -203,10 +203,10 @@ data file generated with a `write_data command
 :ref:`Snapshot Image Viewer <snapshot_viewer>` containing a
 visualization of the system in the restart.
 
-.. |inspect1| image:: JPG/lammps-gui-inspect-data.png
+.. |inspect1| image:: JPG/lammps-gui-inspect-info.png
    :width: 30%
 
-.. |inspect2| image:: JPG/lammps-gui-inspect-info.png
+.. |inspect2| image:: JPG/lammps-gui-inspect-data.png
    :width: 30%
 
 .. |inspect3| image:: JPG/lammps-gui-inspect-image.png

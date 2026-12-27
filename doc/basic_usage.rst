@@ -86,12 +86,14 @@ and Qt configuration.  On most platforms, there is also the option
 <https://en.wikipedia.org/wiki/Windows_95>`_.
 
 The ``-c``, ``-i``, and ``-t`` flags open a standalone viewer without
-the main editor window; they are mutually exclusive with each other and
-with the ``file`` positional argument.  Such a viewer is always an
-individual window with a menu bar of its own, since there is no main
-window for it to be a panel of, whatever the layout preference or ``-j``
-say.  The ``-i`` flag does not support wildcards via filename globbing,
-but that can be emulated; for example on a Bourne shell with:
+the main editor window.  Only one of them can be used at a time: if more
+than one is given, ``-c`` takes precedence over ``-i``, and ``-i`` over
+``-t``, and the others are ignored; so is the ``file`` positional
+argument.  Such a viewer is always an individual window with a menu bar
+of its own, since there is no main window for it to be a panel of,
+whatever the layout preference or ``-j`` say.  The ``-i`` flag does not
+support wildcards via filename globbing, but that can be emulated; for
+example on a Bourne shell with:
 ``lammps-gui $(for f in image-*.png; do echo " -i $f"; done)``.
 
 Launching LAMMPS-GUI

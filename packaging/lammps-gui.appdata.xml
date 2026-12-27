@@ -58,10 +58,17 @@
   <content_rating type="oars-1.1" />
 
   <releases>
-    <release version="3.1.5" timestamp="1798332332">
+    <release version="3.1.5" timestamp="1798386406">
       <description>
         <p>Maintenance release</p>
         <ul>
+          <li>Improve load times of the online documentation</li>
+          <li>Avoid crashes in unit testing with Ubuntu 26.04 GitHub runners due to a Qt bug</li>
+          <li>Update web browser and Python version requirements</li>
+          <li>Always return to the main editor window when canceling an auto-save file on exit or load event</li>
+          <li>Always keep unsaved data if a write failed</li>
+          <li>Consolidate auto-save and write file handling in helper functions to reduce replicated code and promote consistent behavior</li>
+          <li>Don't build the documentation with Python versions older than 3.13. This is needed because of security issue in docutils which impacts automated builds. It can be overridden for a local build from trusted sources.</li>
           <li>Update false positives list for version 9.2.0 of the sphinx spellchecker</li>
           <li>Fix packaging bug that created broken Windows installers</li>
           <li>Don't hang on Replace All</li>
@@ -73,21 +80,13 @@
           <li>make keyboard shortcuts consistent, especially for Ctrl-/ and Ctrl-Enter</li>
           <li>small tweaks to slideshow and imageviewer</li>
           <li>various improvements for packaging, testing and CI</li>
+          <li>updates and corrections to documentation, README and similar files, and AI agent instructions</li>
         </ul>
       </description>
     </release>
     <release version="3.1.4" timestamp="1794736457">
       <description>
-        <p>Maintenance release</p>
-        <ul>
-          <li>Improve load times of the online documentation</li>
-          <li>Avoid crashes in unit testing with Ubuntu 26.04 GitHub runners due to a Qt bug</li>
-          <li>Update web browser and Python version requirements</li>
-          <li>Always return to the main editor window when canceling an auto-save file on exit or load event</li>
-          <li>Always keep unsaved data if a write failed</li>
-          <li>Consolidate auto-save and write file handling in helper functions to reduce replicated code and promote consistent behavior</li>
-          <li>Don't build the documentation with Python versions older than 3.13. This is needed because of security issue in docutils which impacts automated builds. It can be overridden for a local build from trusted sources.</li>
-        </ul>
+        Release withdrawn
       </description>
     </release>
     <release version="3.1.3" timestamp="1794620121">

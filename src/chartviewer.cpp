@@ -707,12 +707,13 @@ void ChartWindow::changeStyle()
     QColor rawChosen = chart->displayColor();
     if (!rawChosen.isValid())
         rawChosen = configuredChartColor(Keys::RAWBRUSH, Cfg::RAWBRUSH_DEFAULT);
-    auto *rawMode      = modeBox(chart->displayMode());
-    auto *rawColorBtn  = colorButton(rawChosen);
-    auto *rawWidthSpin = makeLineWidthSpin(chart->displayWidth());
-    auto *rawPointSpin = makePointSizeSpin(chart->displayPointSize());
-    auto *rawBox       = new QGroupBox("Raw data");
-    auto *rawForm      = new QFormLayout(rawBox);
+    const QColor rawShown = rawChosen;
+    auto *rawMode         = modeBox(chart->displayMode());
+    auto *rawColorBtn     = colorButton(rawChosen);
+    auto *rawWidthSpin    = makeLineWidthSpin(chart->displayWidth());
+    auto *rawPointSpin    = makePointSizeSpin(chart->displayPointSize());
+    auto *rawBox          = new QGroupBox("Raw data");
+    auto *rawForm         = new QFormLayout(rawBox);
     rawForm->addRow("Display:", rawMode);
     rawForm->addRow("Color:", rawColorBtn);
     rawForm->addRow("Line width:", rawWidthSpin);
@@ -723,12 +724,13 @@ void ChartWindow::changeStyle()
     QColor procChosen = chart->smoothColor();
     if (!procChosen.isValid())
         procChosen = configuredChartColor(Keys::SMOOTHBRUSH, Cfg::SMOOTHBRUSH_DEFAULT);
-    auto *procMode      = modeBox(chart->smoothMode());
-    auto *procColorBtn  = colorButton(procChosen);
-    auto *procWidthSpin = makeLineWidthSpin(chart->smoothWidth());
-    auto *procPointSpin = makePointSizeSpin(chart->smoothPointSize());
-    auto *procBox       = new QGroupBox("Processed data");
-    auto *procForm      = new QFormLayout(procBox);
+    const QColor procShown = procChosen;
+    auto *procMode         = modeBox(chart->smoothMode());
+    auto *procColorBtn     = colorButton(procChosen);
+    auto *procWidthSpin    = makeLineWidthSpin(chart->smoothWidth());
+    auto *procPointSpin    = makePointSizeSpin(chart->smoothPointSize());
+    auto *procBox          = new QGroupBox("Processed data");
+    auto *procForm         = new QFormLayout(procBox);
     procForm->addRow("Display:", procMode);
     procForm->addRow("Color:", procColorBtn);
     procForm->addRow("Line width:", procWidthSpin);
@@ -739,9 +741,10 @@ void ChartWindow::changeStyle()
     QColor errChosen = chart->errorColor();
     if (!errChosen.isValid())
         errChosen = configuredChartColor(Keys::ERRBRUSH, Cfg::ERRBRUSH_DEFAULT);
-    auto *errColorBtn  = colorButton(errChosen);
-    auto *errWidthSpin = makeLineWidthSpin(chart->errorWidth());
-    auto *errBox       = new QGroupBox("Error bars");
+    const QColor errShown = errChosen;
+    auto *errColorBtn     = colorButton(errChosen);
+    auto *errWidthSpin    = makeLineWidthSpin(chart->errorWidth());
+    auto *errBox          = new QGroupBox("Error bars");
     errBox->setToolTip("Applies to the error bars of every series of this chart.\n"
                        "Only imported data can carry error bars.");
     auto *errForm = new QFormLayout(errBox);
@@ -770,6 +773,10 @@ void ChartWindow::changeStyle()
     layout->addWidget(buttons);
 
     if (dialog.exec() == QDialog::Accepted) {
+        // an unchanged color is not stored, so that the chart continues to follow the Preferences
+        if (rawChosen == rawShown) rawChosen = chart->displayColor();
+        if (procChosen == procShown) procChosen = chart->smoothColor();
+        if (errChosen == errShown) errChosen = chart->errorColor();
         chart->setDisplayStyle(static_cast<ChartDisplayMode>(rawMode->currentData().toInt()),
                                rawChosen, rawWidthSpin->value(), rawPointSpin->value());
         chart->setSmoothStyle(static_cast<ChartDisplayMode>(procMode->currentData().toInt()),
@@ -1820,6 +1827,14 @@ void ChartWindow::updateSmooth()
     for (auto &c : cols)
         setColumnSmoothFlags(*c, doRaw, doSmooth, wval, oval);
     if (!cols.empty()) viewer->updateSmooth();
+}
+
+void ChartWindow::refreshColors()
+{
+    // hidden columns get the current colors when they are selected
+    if (cols.empty()) return;
+    viewer->updateSmooth();
+    applySliderWindow();
 }
 
 void ChartWindow::updateTLabel()

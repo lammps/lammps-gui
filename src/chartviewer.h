@@ -175,6 +175,13 @@ public:
     void setNorm(bool norm);
 
     /**
+     * @brief Redraw the current chart after the chart colors in the Preferences changed
+     *
+     * Only changes the series that have no color of their own from the Chart Style dialog.
+     */
+    void refreshColors();
+
+    /**
      * @brief Enable/disable the range sliders and the smoothing controls
      * @param enabled  true to enable the controls and false to disable them
      */

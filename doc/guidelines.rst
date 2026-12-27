@@ -43,7 +43,9 @@ cleanly to `HTML <https://en.wikipedia.org/wiki/HTML>`_ and `PDF
 <https://en.wikipedia.org/wiki/PDF>`_ using the ``html`` or ``pdf``
 build targets.  Additionally the build targets ``spelling`` and
 ``linkcheck`` are available to run a spell checker on the documentation
-and validate external links.
+and validate external links.  To build only the documentation without
+compiling LAMMPS-GUI, and thus without requiring Qt, configure with ``-D
+BUILD_DOC_ONLY=on``.
 
 All public classes and functions should have Doxygen documentation as
 demonstrated below:
@@ -230,11 +232,12 @@ Contributing
 To contribute to LAMMPS-GUI:
 
 1. Fork the repository on GitHub
-2. Create a feature branch
+2. Create a feature branch from the ``develop`` branch
 3. Make your changes with proper documentation
 4. Ensure code compiles with Qt 6.2 or later
 5. Test your changes thoroughly
-6. Submit a pull request
+6. Submit a pull request to the ``develop`` branch (*not* the ``main``
+   branch, which corresponds to the latest release)
 
 All contributions must:
 

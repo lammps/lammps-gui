@@ -42,14 +42,16 @@ requires CMake version 3.20 or later.
 
    - Ubuntu Linux 22.04LTS x86\_64 using GCC 11 and Qt version 6.2
    - Ubuntu Linux 24.04LTS x86\_64 using GCC 13 and Qt version 6.4
+   - Ubuntu Linux 26.04LTS x86\_64 using GCC 15 and Qt version 6.10
    - AlmaLinux 9.8 x86\_64 using GCC 11 and Qt version 6.6
-   - Fedora Linux 43 x86\_64 using Clang 21 and Qt version 6.10
-   - Fedora Linux 43 x86\_64 using GCC 15 and Qt version 6.10
+   - Fedora Linux 45 x86\_64 using Clang 23 and Qt version 6.12
+   - Fedora Linux 45 x86\_64 using GCC 16 and Qt version 6.12
    - Apple macOS 12 (Monterey) with Xcode 14.2 / AppleClang 14 on arm64 and x86\_64, Qt version 6.5
    - Apple macOS 14 (Sonoma) with Xcode 16.4 / AppleClang 17 on arm64, Qt version 6.8
-   - Microsoft Windows Server 2025 x86\_64 with Visual Studio 2022 and Visual C++ 14.40, Qt version 6.8
+   - Apple macOS 26 (Tahoe) with Xcode 26.6 / AppleClang 21 on arm64, Qt version 6.10
+   - Microsoft Windows Server 2025 x86\_64 with Visual Studio 2026 and Visual C++ 14.52, Qt version 6.8
    - Microsoft Windows 11 x86\_64 with Visual Studio 2026 and Visual C++ 14.50, Qt version 6.10
-   - Microsoft Windows 11 x86\_64 with MinGW / GCC 15.2 cross-compiler on Fedora 43, Qt version 6.10
+   - Microsoft Windows 11 x86\_64 with MinGW / GCC 16.2 cross-compiler on Fedora 45, Qt version 6.12
    - FreeBSD 15.1 x86\_64 with Clang 19.1 and Qt version 6.11.1
 
 Pre-compiled executables
@@ -177,7 +179,7 @@ opening a command prompt terminal window, changing to the Downloads
 folder, and then downloading the installer from the command line with:
 
 ``curl -OL https://github.com/lammps/lammps-gui/releases/download/<version>/LAMMPS-GUI-Win10-x86_64-<version>.exe`` where you replace ``<version>`` with the version tag of
-the release, e.g. v3.1.0.
+the release, e.g. v\ |version|.
 
 .. admonition:: Managing Microsoft Defender SmartScreen protection
    :class: hint
@@ -264,7 +266,7 @@ A way to avoid this issue altogether (verified with macOS 12 Monterey
 and macOS 26 Tahoe) is to download the disk image from a terminal window
 with ``curl -OL
 https://github.com/lammps/lammps-gui/releases/download/<version>/LAMMPS-GUI-macOS-multiarch-<version>.dmg``
-where you replace ``<version>`` with the version tag, e.g. v3.1.2.
+where you replace ``<version>`` with the version tag, e.g. v\ |version|.
 
 Linux on x86\_64
 """"""""""""""""
@@ -397,9 +399,10 @@ the SVG icon engine that Qt uses to render them.  On Linux distributions
 this module is often packaged separately from the Qt base libraries (for
 example the ``qt6-svg-dev`` development package, which pulls in the
 ``libqt6svg6`` runtime, on Debian and Ubuntu).  The CMake configuration
-requires it, and if the module -- or, at run time, its icon-engine
-plugin -- is missing, the icons render blank.  The pre-compiled packages
-and installers already bundle it.
+requires it.  At run time, two Qt plugins are needed: the icons are blank
+without the image format plugin for SVG, and they can become blurry when
+their size or the screen scaling changes without the SVG icon engine
+plugin.  The pre-compiled packages and installers already bundle both.
 
 LAMMPS-GUI plugin version
 -------------------------
@@ -450,13 +453,18 @@ suitable version can be installed from `python.org
 the documentation is not built by default.  To build it anyway, change
 the Sphinx and docutils versions in ``doc/requirements.txt`` as described
 in that file and configure with ``-D BUILD_DOC=on``.  Those older docutils
-versions have known security issues.  The default installation prefix for standalone builds is
-``$HOME/.local``, so that ``cmake --install <build folder>`` does not
-require administrator access.
+versions have known security issues.  The default installation prefix for
+standalone builds is ``$HOME/.local``, so that ``cmake --install <build
+folder>`` does not require administrator access.
 
 
 Platform notes
 --------------
+
+The ``dmg``, ``nsis``, ``tgz``, and ``flatpak`` build targets for creating
+installable packages described below are only available when LAMMPS-GUI is
+compiled in plugin mode.  Packages that include all of LAMMPS are created
+with the corresponding build targets of LAMMPS.
 
 macOS
 """""
@@ -474,7 +482,7 @@ can also be created when logged in remotely via ssh.
 
 To build multi-arch executables on macOS that will run on both arm64 and
 x86_64 architectures natively, it is necessary to set the CMake variable
-``-D CMAKE_OSX_ARCHITECTURES=arm64;x86_64``.  To achieve wide
+``-D CMAKE_OSX_ARCHITECTURES="arm64;x86_64"``.  To achieve wide
 compatibility with different macOS versions, you can also set ``-D
 CMAKE_OSX_DEPLOYMENT_TARGET=12.0`` which will set compatibility to macOS
 12 (Monterey) and later, even if you are compiling on a more recent
@@ -493,10 +501,14 @@ development configuration without deployment or packaging support.
 
 Since LAMMPS-GUI version 3.0.5, the build process includes generating
 cryptographically signed executables and installer packages.  This is
-enabled by default when cross-compiling with MinGW but can be turned off
-with ``-D CODE_SIGNING=no`` during CMake configuration and by setting
-the environment variable ``SIGN_DISABLE`` to 1 (the 'nsis' target signs
-the bundled files regardless of the CMake setting).
+enabled by default when cross-compiling with MinGW and requires the
+``osslsigncode`` program and a certificate: the environment variable
+``SIGN_PFX`` has the path to the certificate file and ``SIGN_PASSWORD``
+its password.  Without a certificate, the environment variable
+``SIGN_DISABLE`` must be set to 1 when compiling and when creating the
+installer package, or else the build stops with an error.  The CMake
+setting ``-D CODE_SIGNING=no`` only turns off signing the compiled
+executable, but not the files bundled by the 'nsis' target.
 
 *Visual Studio*
 
@@ -535,7 +547,11 @@ the target 'nsis' (i.e.  ``cmake --build <build dir> --target nsis`` or
 ``make nsis``) to build a Nullsoft installer package executable that can
 be executed on a Windows 10 or later machine with x86\_64 CPU and will
 then install LAMMPS-GUI including a basic LAMMPS shared library file and
-all required dependencies.
+all required dependencies.  The installer includes the PDF version of
+this documentation, so the 'nsis' target requires configuring with ``-D
+BUILD_DOC=on`` and the ``pdflatex`` and ``latexmk`` programs.  It also
+requires the `EnVar plugin <https://nsis.sourceforge.io/EnVar_plug-in>`_
+for NSIS.
 
 Linux
 """""

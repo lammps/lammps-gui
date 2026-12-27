@@ -1,6 +1,6 @@
 # Signing.cmake - support for cryptographic signing of binaries
 #
-#   include(packaging/Signing.cmake)
+#   include(cmake/Signing.cmake)
 #   ...
 #   add_executable(myapp ...)
 #   sign_target(myapp)                 # signs the exe right after linking

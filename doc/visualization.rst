@@ -47,7 +47,7 @@ VDW style.  For cases where atom diameters are not auto-detected, the
 same diameter is used for all atoms: it can be set in the **Atom Size**
 field of the toolbar, and its default value is inferred from the
 x-direction lattice spacing.  You can override the automatic choice in
-the *Atom/Bond* settings dialog (see below).
+the *Atoms/Bonds* settings dialog (see below).
 
 For particles that use `atom styles
 <https://docs.lammps.org/atom_style.html>`_ "body", "ellipsoid", "line",
@@ -139,9 +139,10 @@ Color customizations
 
 LAMMPS-GUI uses two lists of colors.  The first are the per-type atom
 colors that can be customized from a built-in initial assignment.  This
-list is maintained by LAMMPS-GUI and information from them is passed to
-LAMMPS via LAMMPS commands while creating colors named "type#" where '#'
-is the atom type number.  These color definitions can also be written to
+list is maintained by LAMMPS-GUI.  Its initial 16 colors are predefined
+colors of LAMMPS; for a changed color LAMMPS-GUI defines a new color in
+LAMMPS, which is named "type#", where '#' is the atom type number, unless
+a different name is entered.  These color definitions can also be written to
 and loaded from :ref:`JSON files <json_format>`.  Recent LAMMPS versions
 have `dump_modify loadcolors
 <https://docs.lammps.org/dump_image.html>`_ and *savecolors* commands
@@ -150,7 +151,7 @@ list of named colors that are maintained by the *dump image* command in
 LAMMPS.  LAMMPS-GUI has the list of predefined color names and may
 define additional colors as needed, but will give them names that are
 specific to LAMMPS-GUI and does not attempt to overwrite any of the
-predefined colors.
+predefined colors on its own.
 
 -----------
 
@@ -272,7 +273,12 @@ there are:
   10 degrees per click.
 - **Recenter**: Recenter the view on the center of mass of the currently
   selected group.
-- **Reset**: Reset the view to the default orientation and zoom level.
+- **Reset**: Reset the view to the default orientation and zoom level and
+  all other image settings, including the image size, the selected group,
+  and the changes made in the "Global" and "Atoms/Bonds" dialogs, to
+  their defaults; where available, those are the settings in the
+  *Preferences* dialog.  The type colors, the lighting settings, and the
+  settings for regions, computes, and fixes are not changed.
 - **Fit window**: Resize the window so the image is shown at its full
   size, without scroll bars or unused space.  This undoes a manual
   resize of the window; the window is never grown beyond a fraction of
@@ -676,7 +682,9 @@ Guide for step-by-step instructions.
      The text field can be edited and a different custom diameter
      entered.
    - **Opacity**: The transparency of bonds (range: 0.0 -- 1.0), set
-     independently from the atom opacity.
+     independently from the atom opacity.  This has no effect with the
+     *atom* color choice and with **AutoBonds**, where the bonds have the
+     opacity of the atoms they connect.
    - **AutoBonds** (checkbox): Automatically determine bonds from atom
      distances, useful for many-body force fields with implicit bonds
      like `AIREBO <https://docs.lammps.org/pair_airebo.html>`_ or
@@ -689,7 +697,9 @@ Guide for step-by-step instructions.
      available when a pair style is defined.
    - **Cutoff**: The distance cutoff used for automatic bond detection
      (range: 0.001 -- 10.0 in distance units), in the text field next to
-     the AutoBonds checkbox.  Only available when auto-bonds are enabled.
+     the AutoBonds checkbox.  Like the checkbox, it is only available when
+     a pair style is defined, and it only has an effect when auto-bonds
+     are enabled.
    - **Reverse Map** / **Map** / **Min** / **Max**: Select the color map and
      value range used when coloring bonds by a per-bond value (see
      **Color** above).  The same color maps as the atom **Map** are
@@ -711,7 +721,7 @@ Guide for step-by-step instructions.
    - **Style** (radio buttons): Select the body rendering style --
      *Cylinders*, *Triangles*, or *Both*.  For cylinders -- when used for
      body particle rendering -- their diameter can also be set (range:
-     0.001 -- 5.0).
+     0.001 -- 5.0).  Selecting *Both* also turns off the *Shiny* setting.
 
 **Ellipsoids**
    Controls visualization of `aspherical particles
@@ -809,7 +819,8 @@ For each region, the following settings can be adjusted:
   volume (range: 100 -- 1,000,000).  Higher values reproduce the
   volume better, but may obscure other details of the image.
 - **Opacity**: The transparency of the region rendering (range: 0.0 --
-  1.0, where 1.0 is fully opaque and 0.0 fully transparent).
+  1.0, where 1.0 is fully opaque and 0.0 fully transparent).  This only
+  applies to the *transparent* style.
 
 Press **Apply** to apply the settings and re-render the image, or
 **Cancel** to discard changes.  The **Help** button opens the LAMMPS
@@ -909,7 +920,8 @@ clicked and the dialog closed.  At this step, the list of colors is
 updated with the colors in the dialog and expanded, if needed.  When the
 "Cancel" button is pressed, the edits are discarded and the original
 list of colors retained.  Clicking on the "Reset" button will reset the
-list of colors to its default values.
+list of colors and the settings of the four light sources to their default
+values, update the image, and close the dialog.
 
 When the components of a color are changed, but not its name, and the
 name is that of a color predefined in LAMMPS, then the color is renamed
@@ -918,11 +930,12 @@ color would be changed for all other objects in the image, too.  Color
 names must be a single word.
 
 With the "Load from JSON" button a list of definitions for per-type
-colors is loaded from a `JSON format <https://www.json.org/>`_ file.
+colors and the settings of the light sources are loaded from a `JSON
+format <https://www.json.org/>`_ file.
 The list may contain either more or fewer definitions than the current
 system has atom types.  The "Save to JSON" button instead saves the
-edited list of definitions to a file.  The list may be loaded later to
-restore a previous color assignment.
+edited list of definitions and the current settings of the light sources
+to a file.  The file may be loaded later to restore them.
 
 .. _json_format:
 
@@ -1101,7 +1114,7 @@ Because the frames are stored as individual images and not as a
 compressed video stream, they usually take up substantially more space
 than the movie file itself.  The extracted frames are written to a
 temporary folder and are deleted again when the slide show window is
-closed.  Below the navigation slider each extracted image is labeled with
+closed.  Above the navigation slider each extracted image is labeled with
 the name of the movie and its frame number in it.
 
 Slide show controls

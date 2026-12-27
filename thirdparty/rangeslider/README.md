@@ -14,7 +14,7 @@ full license notice is reproduced at the top of `rangeslider.h` and
 
 ## Build integration
 
-The two files are listed in `PROJECT_SOURCES` in the top-level `CMakeLists.txt`
+The two files are listed in `PROJECT_SOURCES` in `cmake/Sources.cmake`
 and compiled directly into the `lammps-gui` executable (so Qt's AUTOMOC handles
 the `Q_OBJECT` widget); `thirdparty/rangeslider` is added to the target include
 path so `#include "rangeslider.h"` resolves. The directory is also on the

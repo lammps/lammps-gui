@@ -48,6 +48,15 @@ they can be disabled at a later point with:
 
    cmake -S . -B build -D ENABLE_TESTING=OFF
 
+Code Sanitizers
+===============
+
+With the GNU and Clang compilers, the ``lammps-gui`` executable (but not
+the unit test programs) can be compiled with a code sanitizer by setting
+``-D ENABLE_SANITIZER=<name>``, where the name is one of ``address``,
+``hwaddress``, ``leak``, ``thread``, ``undefined``, or ``none`` (the
+default).
+
 Code Coverage
 =============
 
@@ -182,7 +191,7 @@ the application.
 **Executable Detection (hasExe)**
   Tests for the hasExe function that checks if an executable exists in PATH:
 
-  - Common system commands (sh, ls on Unix; cmd on Windows)
+  - Common system commands (ls on Unix; cmd on Windows)
   - Non-existent commands
   - Empty string input
   - bash executable
@@ -770,7 +779,8 @@ The ``-a`` flag after it selects the next free number, if that screen number is
 already in use.
 
 The GUI tests are only registered when LAMMPS-GUI is compiled without a code
-sanitizer (i.e. with ``ENABLE_SANITIZER`` set to ``none``, the default).
+sanitizer (i.e. with ``ENABLE_SANITIZER`` set to ``none``, the default; see
+`Code Sanitizers`_).
 
 When LAMMPS-GUI is compiled in plugin mode, the editor tests need a LAMMPS
 shared library.  They use the file ``liblammps.so.0`` in the ``test`` folder
@@ -1046,6 +1056,7 @@ CI Integration
 
 The test suite integrates with existing CI workflows:
 
-- Tests run as part of the standard build process when ``ENABLE_TESTING=ON``
+- Tests are compiled as part of the standard build process when
+  ``ENABLE_TESTING=ON`` and are then run with ``ctest``
 - CTest provides standard output for CI systems
-- Tests can be disabled for documentation-only builds
+- Tests are not available for documentation-only builds
