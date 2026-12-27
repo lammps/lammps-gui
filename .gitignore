@@ -68,6 +68,8 @@ Thumbs.db
 /.qmake.stash
 *.oldtable
 *.el
+/SHA256SUMS
+/SHA256SUMS.asc
 
 # patch generated files
 *.rej
