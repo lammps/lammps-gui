@@ -558,7 +558,7 @@ It is also possible to build a `flatpak bundle
 a way to distribute applications in a way that is compatible with most
 Linux distributions (provided the flatpak system is installed).  Use the
 "flatpak" target to trigger a compile (``cmake --build <build
-folder> --target flatpak`` or ``make flatpak``).  Please note that this
-will not build from the local sources but from the repository and branch
-listed in the ``packaging/org.lammps.lammps-gui.yml`` file in the
-LAMMPS-GUI source folder.
+folder> --target flatpak`` or ``make flatpak``).  This requires that the
+LAMMPS-GUI source folder is a git checkout.  Please note that the bundle
+is built from the last commit of that checkout and thus does not include
+any uncommitted changes.

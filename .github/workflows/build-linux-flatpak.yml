@@ -52,7 +52,7 @@ jobs:
           FB_BRANCH="${{ github.ref_name }}"
         fi
 
-        # IMPORTANT: don't rewrite the manifest's git source branch to pr-<n> (it doesn't exist on the remote)
+        # The manifest builds the commit that is currently checked out
         flatpak-builder --force-clean --verbose --repo=flatpak-repo \
           --install-deps-from=flathub --state-dir=flatpak-state \
           --user --ccache --default-branch="${FB_BRANCH}" \

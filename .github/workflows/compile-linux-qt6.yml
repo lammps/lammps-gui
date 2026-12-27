@@ -37,6 +37,7 @@ jobs:
                                 cmake \
                                 libfontconfig1 \
                                 libglu1-mesa-dev \
+                                libjpeg62 \
                                 libomp-dev \
                                 mesa-common-dev \
                                 ninja-build \
@@ -44,6 +45,7 @@ jobs:
                                 qt6-svg-dev \
                                 python3-dev \
                                 python3-tk \
+                                python3-venv \
                                 xvfb \
                                 imagemagick
 
@@ -69,7 +71,7 @@ jobs:
 
     - name: Download pre-compiled LAMMPS shared library
       run: |
-        curl -L -o build/test/liblammps.so.0 https://download.lammps.org/lammps-gui/liblammps.so.0
+        curl -f -L -o build/test/liblammps.so.0 https://download.lammps.org/lammps-gui/liblammps.so.0
         chmod +x build/test/liblammps.so.0
 
     - name: Run Tests via CTest

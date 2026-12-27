@@ -91,7 +91,7 @@ function .onInit
   ${If} ${Errors}
     DetailPrint "LAMMPS-GUI not (yet) installed"
   ${Else}
-    MessageBox MB_YESNO "LAMMPS ($0 bit) is already installed. Uninstall existing version?" /SD IDYES IDNO Quit
+    MessageBox MB_YESNO "LAMMPS-GUI ($0 bit) is already installed. Uninstall existing version?" /SD IDYES IDNO Quit
       Pop $R1
       StrCmp $R1 2 Quit +1
       Exec $R0
@@ -126,11 +126,11 @@ Section "${LAMMPSGUI}" SecLammps
   CreateDirectory "$INSTDIR\bin"
   CreateDirectory "$INSTDIR\Doc"
   CreateDirectory "$INSTDIR\qt6plugins"
+  CreateDirectory "$INSTDIR\qt6plugins\iconengines"
   CreateDirectory "$INSTDIR\qt6plugins\imageformats"
   CreateDirectory "$INSTDIR\qt6plugins\platforms"
   CreateDirectory "$INSTDIR\qt6plugins\styles"
   CreateDirectory "$INSTDIR\qt6plugins\tls"
-  CreateDirectory "$INSTDIR\qt6plugins"
 
   File License.txt
   File lammps-gui.ico
@@ -145,6 +145,8 @@ Section "${LAMMPSGUI}" SecLammps
   SetOutPath "$INSTDIR\qt6plugins\platforms"
   File ${MINGW}/../lib/qt6/plugins/platforms/qwindows.dll
   File ${MINGW}/../lib/qt6/plugins/platforms/qdirect2d.dll
+  SetOutPath "$INSTDIR\qt6plugins\iconengines"
+  File ${MINGW}/../lib/qt6/plugins/iconengines/q*.dll
   SetOutPath "$INSTDIR\qt6plugins\imageformats"
   File ${MINGW}/../lib/qt6/plugins/imageformats/q*.dll
   SetOutPath "$INSTDIR\qt6plugins\styles"
@@ -193,9 +195,9 @@ function un.onInit
 functionEnd
 
 Section "Uninstall"
-  # remove LAMMPS bitness/installation indicator always in 32-bit registry view
+  # remove LAMMPS-GUI bitness/installation indicator always in 32-bit registry view
   SetRegView 32
-  DeleteRegKey HKCU "Software\LAMMPS"
+  DeleteRegKey HKCU "Software\LAMMPS-GUI"
 
   # unregister extension, and uninstall info
   SetRegView ${BIT}

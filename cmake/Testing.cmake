@@ -1,7 +1,8 @@
 ##########################################################################
 # Unit tests (GoogleTest via CTest) and code coverage reporting.
 # Testing is only supported on native Linux builds.  Expects the
-# lammps-gui target to exist (the coverage flags are applied to it).
+# lammps-gui target to exist (the coverage flags are applied to it) and
+# the ENABLE_SANITIZER setting from Sanitizer.cmake.
 ##########################################################################
 
 if(ENABLE_TESTING AND (NOT CMAKE_CROSSCOMPILING) AND (CMAKE_SYSTEM_NAME STREQUAL "Linux"))

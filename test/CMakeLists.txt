@@ -50,28 +50,31 @@ add_custom_target(setup_tests ALL
 )
 set_target_properties(setup_tests PROPERTIES ADDITIONAL_CLEAN_FILES ${CMAKE_CURRENT_BINARY_DIR}/testenv)
 
+# do not use or modify the settings of the user when running the executable
+set(TEST_ENV "OMP_NUM_THREADS=1;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/config")
+
 # General command line tests on the LAMMPS-GUI executable
 add_test(NAME CommandLine.GetVersion
   COMMAND $<TARGET_FILE:lammps-gui> --platform offscreen -v)
 set_tests_properties(CommandLine.GetVersion PROPERTIES
-  ENVIRONMENT "OMP_NUM_THREADS=1"
+  ENVIRONMENT "${TEST_ENV}"
   PASS_REGULAR_EXPRESSION "LAMMPS-GUI \\(QT6\\) ${PROJECT_VERSION}")
 
 add_test(NAME CommandLine.HasPlugin
   COMMAND $<TARGET_FILE:lammps-gui> --platform offscreen -h)
 if (LAMMPS_GUI_USE_PLUGIN)
   set_tests_properties(CommandLine.HasPlugin PROPERTIES
-    ENVIRONMENT "OMP_NUM_THREADS=1"
+    ENVIRONMENT "${TEST_ENV}"
     PASS_REGULAR_EXPRESSION "Options:.?  -p, --pluginpath <path> +Set path to LAMMPS")
 else()
   set_tests_properties(CommandLine.HasPlugin PROPERTIES
-    ENVIRONMENT "OMP_NUM_THREADS=1"
+    ENVIRONMENT "${TEST_ENV}"
     PASS_REGULAR_EXPRESSION "Options:.?  -h, --help   +Displays help on commandline options.")
 endif()
 
 # Without a display (no DISPLAY, WAYLAND_DISPLAY, or QT_QPA_PLATFORM) the help text
 # must still be printed, and a GUI start must fail with a message instead of aborting
-set(NO_DISPLAY_ENV "OMP_NUM_THREADS=1;DISPLAY=;WAYLAND_DISPLAY=;QT_QPA_PLATFORM=")
+set(NO_DISPLAY_ENV "${TEST_ENV};DISPLAY=;WAYLAND_DISPLAY=;QT_QPA_PLATFORM=")
 add_test(NAME CommandLine.NoDisplayHelp
   COMMAND $<TARGET_FILE:lammps-gui> -h)
 set_tests_properties(CommandLine.NoDisplayHelp PROPERTIES
@@ -372,12 +375,14 @@ target_link_libraries(test_fitting PRIVATE GTest::gtest_main)
 
 gtest_discover_tests(test_fitting)
 
-# only run framebuffer tests without sanitizers
+# only run framebuffer tests without sanitizers. ENABLE_SANITIZER is set by Sanitizer.cmake
 if(ENABLE_SANITIZER STREQUAL "none")
 ########################################################################
 # Tests that check the GUI environment and the GUI
 # IMPORTANT NOTE: we must use a different display number for the -n flag
 # for each XVFB_RUNNER invocation, to allow parallel execution of tests.
+# The -a flag, which must come after the -n flag, selects the next free
+# display number, if the given one is already (or still) in use.
 
 # set up environment for python testing
 set(PYTHON_TEST_ENVIRONMENT PYTHONUNBUFFERED=1)
@@ -388,13 +393,13 @@ list(APPEND PYTHON_TEST_ENVIRONMENT "PATH=${TESTENV_BINARY_DIR}:$ENV{PATH}")
 
 # test screen shooter wrapper script
 add_test(NAME Framebuffer.CreateScreenshot
-  COMMAND ${XVFB_RUNNER} -n 11 -s "-screen 0 1024x768x24" -w 1
+  COMMAND ${XVFB_RUNNER} -n 11 -a -s "-screen 0 1024x768x24" -w 1
   ${TESTENV_BINARY_DIR}/python ${CMAKE_CURRENT_SOURCE_DIR}/test_shooter.py
 )
 
 # test if PyAutoGUI is usable
 add_test(NAME Framebuffer.CheckSize
-  COMMAND ${XVFB_RUNNER} -n 12 -s "-screen 0 1024x768x24" -w 1
+  COMMAND ${XVFB_RUNNER} -n 21 -a -s "-screen 0 1024x768x24" -w 1
   ${TESTENV_BINARY_DIR}/python ${CMAKE_CURRENT_SOURCE_DIR}/test_xvfbsize.py
 )
 set_tests_properties(Framebuffer.CreateScreenshot  Framebuffer.CheckSize
@@ -402,7 +407,7 @@ set_tests_properties(Framebuffer.CreateScreenshot  Framebuffer.CheckSize
 
 # test basic LAMMPS-GUI editor tasks
 add_test(NAME Framebuffer.GUIEditorChecks
-  COMMAND ${XVFB_RUNNER} -n 13 -s "-screen 0 1024x768x24" -w 1
+  COMMAND ${XVFB_RUNNER} -n 31 -a -s "-screen 0 1024x768x24" -w 1
   ${TESTENV_BINARY_DIR}/python ${CMAKE_CURRENT_SOURCE_DIR}/test_gui_edit.py
 )
 set_tests_properties(Framebuffer.GUIEditorChecks

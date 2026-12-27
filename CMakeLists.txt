@@ -35,7 +35,12 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
 # same as LAMMPS' default
-set(CMAKE_CXX_STANDARD 17)
+if(NOT CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 17)
+endif()
+if(CMAKE_CXX_STANDARD LESS 17)
+  message(FATAL_ERROR "LAMMPS-GUI requires at least C++17")
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if (NOT BUILD_DOC_ONLY)
@@ -108,13 +113,16 @@ if (NOT BUILD_DOC_ONLY)
   target_link_libraries(lammps-gui PRIVATE lepton_mini)
   target_compile_definitions(lammps-gui PRIVATE LAMMPS_GUI_VERSION="${PROJECT_VERSION}")
   target_link_libraries(lammps-gui PRIVATE Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Svg)
-
-  # unit tests and code coverage, only enabled on Linux
-  include(${CMAKE_SOURCE_DIR}/cmake/Testing.cmake)
 endif()
 
 # optional instrumentation with a code sanitizer
 include(${CMAKE_SOURCE_DIR}/cmake/Sanitizer.cmake)
+
+# unit tests and code coverage, only enabled on Linux.  Must come after
+# Sanitizer.cmake since the GUI tests depend on the ENABLE_SANITIZER setting
+if(NOT BUILD_DOC_ONLY)
+  include(${CMAKE_SOURCE_DIR}/cmake/Testing.cmake)
+endif()
 
 # documentation build with Doxygen and Sphinx
 include(${CMAKE_SOURCE_DIR}/cmake/Documentation.cmake)

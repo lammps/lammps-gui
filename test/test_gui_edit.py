@@ -9,9 +9,11 @@
 ## This software is distributed under the GNU General Public License version 2 or later.
 ########################################################################################
 
+import ctypes
 import os
 import pyautogui
 import subprocess
+import tempfile
 import time
 import unittest
 from PIL import Image
@@ -60,37 +62,68 @@ class GUIEditorChecks(unittest.TestCase):
     # handle for LAMMPS-GUI process
     gui=None
 
+    def waitForWindow(self, timeout=60.0):
+        """Wait until the editor window is shown on the otherwise black screen"""
+        endtime = time.monotonic() + timeout
+        while time.monotonic() < endtime:
+            self.assertIsNone(self.gui.poll(), "LAMMPS-GUI has stopped")
+            screenshot("start.png")
+            with Image.open("start.png") as im:
+                pixel = im.convert("RGB").getpixel((60,75))
+            os.remove("start.png")
+            if tuple_compare(pixel, (255,255,255), 10):
+                return
+        self.fail(f"The editor window did not show up within {timeout} seconds")
+
+    def assertExit(self, timeout=30.0):
+        """Check that LAMMPS-GUI exits without an error"""
+        try:
+            self.assertEqual(self.gui.wait(timeout), 0)
+        except subprocess.TimeoutExpired:
+            self.fail(f"LAMMPS-GUI did not exit within {timeout} seconds")
+
     def setUp(self):
         """Launch LAMMPS-GUI and give it focus"""
+        # start with the default settings and keep those of the user unchanged
+        config = tempfile.TemporaryDirectory()
+        self.addCleanup(config.cleanup)
+        env = dict(os.environ, XDG_CONFIG_HOME=config.name)
         helptxt = subprocess.check_output([os.environ['LAMMPS_GUI'], '--platform', 'offscreen', '-h'],
-                                          shell=False, stderr=subprocess.STDOUT).decode()
+                                          shell=False, stderr=subprocess.STDOUT, env=env).decode()
         # get exact path of the LAMMPS-GUI binary from environment variable
         cmdline = [os.environ['LAMMPS_GUI'], '-x', '1000', '-y', '500']
         # append path to LAMMPS shared library, if present
         if 'pluginpath' in helptxt:
             cmdline.append('-p')
             cmdline.append('liblammps.so.0')
+            # LAMMPS-GUI opens a dialog if it cannot load the library. Get an error message instead
+            if os.path.exists('liblammps.so.0'):
+                ctypes.CDLL(os.path.abspath('liblammps.so.0'))
 
-        # launch LAMMPS-GUI and give it a moment to come up
-        self.gui=subprocess.Popen(cmdline, stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
-        time.sleep(1.0)
         for f in ['hello.txt', 'hello1.txt', 'hello2.txt', 'empty.txt', 'complete.txt',
                   'shot1.png', 'shot2.png']:
             if os.path.exists(f):
                 os.remove(f)
+
+        # launch LAMMPS-GUI and wait for it to come up. tearDown() is not called if this fails
+        self.gui=subprocess.Popen(cmdline, stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  env=env)
+        self.addCleanup(self.stopGUI)
+        self.waitForWindow()
         focus()
 
-    def tearDown(self):
-        """Stop LAMMPS-GUI"""
+    def stopGUI(self):
+        """Stop LAMMPS-GUI, if it is still running"""
         if self.gui.poll() is None:
             self.gui.terminate()
+            self.gui.wait()
 
     def testExitShortcut(self):
         """Exit LAMMPS-GUI immediately via keyboard shortcut"""
         screenshot("shot1.png")
         pyautogui.hotkey('ctrl','q')
+        self.assertExit()
         screenshot("shot2.png")
-        self.assertEqual(self.gui.poll(), 0)
         self.assertTrue(check_image('shot1.png', (255,255,255), 10))
         self.assertTrue(check_image('shot2.png', (0,0,0), 1))
 
@@ -99,8 +132,8 @@ class GUIEditorChecks(unittest.TestCase):
         screenshot("shot1.png")
         pyautogui.hotkey('alt','f')
         pyautogui.press('q')
+        self.assertExit()
         screenshot("shot2.png")
-        self.assertEqual(self.gui.poll(), 0)
         self.assertTrue(check_image('shot1.png', (255,255,255), 10))
         self.assertTrue(check_image('shot2.png', (0,0,0), 1))
 
@@ -110,12 +143,16 @@ class GUIEditorChecks(unittest.TestCase):
         pyautogui.press('enter')
         # cancel on first attempt to exit and we'll drop back to the editor
         pyautogui.hotkey('ctrl','q')
+        time.sleep(1.0)
         pyautogui.hotkey('alt','c')
+        time.sleep(1.0)
+        self.assertIsNone(self.gui.poll())
         # try to exit again and this time say "no"
         focus()
         pyautogui.hotkey('ctrl','q')
+        time.sleep(1.0)
         pyautogui.hotkey('alt','n')
-        self.assertEqual(self.gui.poll(), 0)
+        self.assertExit()
 
     @unittest.skip("unreliable interaction with the modal save dialog; needs rework")
     def testExitModSave(self):

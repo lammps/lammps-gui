@@ -14,10 +14,10 @@ copy_libs () {
 }
 
 echo "Delete old files, if they exist"
-rm -rf ${DESTDIR} ../LAMMPS-GUI-Linux-x86_64*.tar.gz
+rm -rf ${DESTDIR} LAMMPS-GUI-Linux-x86_64-v${VERSION}.tar.gz
 
 echo "Create staging area for deployment and populate"
-DESTDIR=${DESTDIR} cmake --install .  --prefix "/"
+DESTDIR=${DESTDIR} cmake --install .  --prefix "/" || exit 1
 
 echo "Remove debug info"
 for s in ${DESTDIR}/bin/* ${DESTDIR}/lib/liblammps*
@@ -30,7 +30,7 @@ if $(LD_LIBRARY_PATH=${DESTDIR}/lib ${DESTDIR}/bin/lammps-gui -h | grep -q plugi
 then \
     echo "Download basic LAMMPS shared library"
     mkdir -p ${DESTDIR}/libexec/lammps
-    curl -L -o ${DESTDIR}/libexec/lammps/liblammps.so.0 https://download.lammps.org/lammps-gui/liblammps.so.0
+    curl -f -L -o ${DESTDIR}/libexec/lammps/liblammps.so.0 https://download.lammps.org/lammps-gui/liblammps.so.0 || exit 1
     chmod +x ${DESTDIR}/libexec/lammps/liblammps.so.0
 fi
 
@@ -60,7 +60,7 @@ EOF
 
 # platform plugin
 mkdir -p ${DESTDIR}/qtplugins/platforms
-cp ${QTDIR}/plugins/platforms/libqxcb.so ${DESTDIR}/qtplugins/platforms
+cp ${QTDIR}/plugins/platforms/libqxcb.so ${DESTDIR}/qtplugins/platforms || exit 1
 chmod +x ${DESTDIR}/qtplugins/platforms/libqxcb.so
 
 # get platform plugin dependencies
@@ -100,11 +100,7 @@ do \
         ln -s bin/linux_wrapper.sh ${DESTDIR}/${EXE}
 done
 
-pushd ..
-tar -czvvf LAMMPS-GUI-Linux-x86_64-v${VERSION}.tar.gz LAMMPS_GUI
-popd
-mv ../LAMMPS-GUI-Linux-x86_64-v${VERSION}.tar.gz .
+tar -czvvf LAMMPS-GUI-Linux-x86_64-v${VERSION}.tar.gz -C .. LAMMPS_GUI || exit 1
 
 echo "Cleanup dir"
 rm -r ${DESTDIR}
-exit 0

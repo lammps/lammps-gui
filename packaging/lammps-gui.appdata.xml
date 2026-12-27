@@ -72,6 +72,7 @@
           <li>move busy state handling to LAMMPS-GUI itself instead of querying LAMMPS</li>
           <li>make keyboard shortcuts consistent, especially for Ctrl-/ and Ctrl-Enter</li>
           <li>small tweaks to slideshow and imageviewer</li>
+          <li>various improvements for packaging, testing and CI</li>
         </ul>
       </description>
     </release>

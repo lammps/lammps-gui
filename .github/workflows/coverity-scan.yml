@@ -92,7 +92,6 @@ jobs:
         cmake -S . -B build \
               -D LAMMPS_GUI_USE_PLUGIN=yes \
               -D BUILD_DOC=no \
-              -D CMAKE_CXX_STANDARD=23 \
               -D CMAKE_BUILD_TYPE=Debug \
               -D CMAKE_CXX_FLAGS_DEBUG="-Og -g"
 

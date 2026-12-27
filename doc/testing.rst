@@ -766,9 +766,27 @@ environment, allowing automated interaction and screenshot capture.
 
 **Important Note**: The argument for the screen number flag ``-n`` for ``xvfb-run``
 *must* be different for each test, so that the tests may run in parallel.
+The ``-a`` flag after it selects the next free number, if that screen number is
+already in use.
 
 The GUI tests are only registered when LAMMPS-GUI is compiled without a code
 sanitizer (i.e. with ``ENABLE_SANITIZER`` set to ``none``, the default).
+
+When LAMMPS-GUI is compiled in plugin mode, the editor tests need a LAMMPS
+shared library.  They use the file ``liblammps.so.0`` in the ``test`` folder
+of the build tree, if it exists; otherwise, LAMMPS-GUI must be able to find
+a library in one of its default locations.  The pre-compiled library for
+Linux can be downloaded with:
+
+.. code-block:: bash
+
+   curl -f -L -o build/test/liblammps.so.0 https://download.lammps.org/lammps-gui/liblammps.so.0
+
+This library requires ``libjpeg.so.62``, which some Linux distributions do
+not install by default (on Ubuntu it is in the ``libjpeg62`` package).
+
+The command line and GUI tests use configuration folders of their own, so
+that the settings of the user are neither used nor changed.
 
 Framebuffer.CreateScreenshot (test_shooter.py)
 -----------------------------------------------
@@ -786,7 +804,7 @@ The test runs:
 
 .. code-block:: bash
 
-   xvfb-run -n 11 -s "-screen 0 1024x768x24" -w 1 python test_shooter.py
+   xvfb-run -n 11 -a -s "-screen 0 1024x768x24" -w 1 python test_shooter.py
 
 within a virtual frame buffer and validates:
 
@@ -825,7 +843,7 @@ The test runs:
 
 .. code-block:: bash
 
-  xvfb-run -n 12 -s "-screen 0 1024x768x24" -w 1 python test_xvfbsize.py
+  xvfb-run -n 21 -a -s "-screen 0 1024x768x24" -w 1 python test_xvfbsize.py
 
 within a virtual frame buffer and validates:
 
@@ -863,7 +881,7 @@ The test runs:
 
 .. code-block:: bash
 
-   xvfb-run -n 13 -s "-screen 0 1024x768x24" -w 1 python test_gui_edit.py
+   xvfb-run -n 31 -a -s "-screen 0 1024x768x24" -w 1 python test_gui_edit.py
 
 within a virtual frame buffer and validates:
 
@@ -895,8 +913,10 @@ with modal dialogs and the completion pop-up is not reliable.
   - A supported screenshooter application
 
 **Setup/Teardown**:
-  - ``setUp()``: Launches LAMMPS-GUI, cleans up leftover test files
-  - ``tearDown()``: Terminates the LAMMPS-GUI process
+  - ``setUp()``: Cleans up leftover test files, launches LAMMPS-GUI with the
+    default settings, and waits until its window is shown
+  - ``stopGUI()``: Terminates the LAMMPS-GUI process after each test, if it
+    is still running
 
 **Environment**: Virtual frame buffer at 1024x768x24, ``PYTHONUNBUFFERED=1``,
 ``PYTHONDONTWRITEBYTECODE=1``, ``OMP_NUM_THREADS=1``,

@@ -55,7 +55,7 @@ rm -rf "${STAGE_DIR}"
 # download pre-compiled LAMMPS shared library if plugin-mode LAMMPS-GUI binary
 if eval ./${APP_NAME}.app/Contents/MacOS/lammps-gui -h | grep -q pluginpath; then
     mkdir -p ${APP_NAME}.app/Contents/Frameworks
-    curl -L -o ${APP_NAME}.app/Contents/Frameworks/liblammps.0.dylib https://download.lammps.org/lammps-gui/liblammps.0.dylib
+    curl -f -L -o ${APP_NAME}.app/Contents/Frameworks/liblammps.0.dylib https://download.lammps.org/lammps-gui/liblammps.0.dylib || exit 1
     chmod 0755 ${APP_NAME}.app/Contents/Frameworks/liblammps.0.dylib
 fi
 
@@ -95,7 +95,7 @@ run_dmgbuild -s "${PACKAGING_DIR}/dmg_settings.py" \
     -D app="${STAGE_DIR}/LAMMPS-GUI.app" \
     -D background="${STAGE_DIR}/background.png" \
     -D icon="${BUILD_DIR}/${APP_NAME}.app/Contents/Resources/lammps-gui.icns" \
-    "LAMMPS-GUI" "${DMG_FILE}"
+    "LAMMPS-GUI" "${DMG_FILE}" || exit 1
 
 echo "Attach icon to .dmg file"
 echo "read 'icns' (-16455) \"${APP_NAME}.app/Contents/Resources/lammps-gui.icns\";" > icon.rsrc

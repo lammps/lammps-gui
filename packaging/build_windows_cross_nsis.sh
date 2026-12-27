@@ -12,22 +12,22 @@ echo "Delete old files, if they exist"
 rm -rf "${DESTDIR}" "LAMMPS-GUI-Win10-x86_64-v${VERSION}.exe"
 
 echo "Create staging area for deployment and populate"
-DESTDIR=${DESTDIR} cmake --install .  --prefix "/"
+DESTDIR=${DESTDIR} cmake --install .  --prefix "/" || exit 1
 
 # no static libs needed
 rm -rvf ${DESTDIR}/lib ${DESTDIR}/bin/liblammps.dll
 # download a precompiled LAMMPS library dll
-wget https://download.lammps.org/lammps-gui/liblammps.dll
+wget -O liblammps.dll https://download.lammps.org/lammps-gui/liblammps.dll || exit 1
 mv -v liblammps.dll ${DESTDIR}/bin/
 # download ffmpeg and gzip
-wget https://download.lammps.org/thirdparty/ffmpeg-win64.exe.gz
-gunzip ffmpeg-win64.exe.gz
+wget -O ffmpeg-win64.exe.gz https://download.lammps.org/thirdparty/ffmpeg-win64.exe.gz || exit 1
+gunzip -f ffmpeg-win64.exe.gz || exit 1
 mv ffmpeg-win64.exe ${DESTDIR}/bin/ffmpeg.exe
-${SRCDIR}/packaging/sign.sh ${DESTDIR}/bin/ffmpeg.exe
-wget https://download.lammps.org/thirdparty/gzip.exe.gz
-gunzip gzip.exe.gz
+${SRCDIR}/packaging/sign.sh ${DESTDIR}/bin/ffmpeg.exe || exit 1
+wget -O gzip.exe.gz https://download.lammps.org/thirdparty/gzip.exe.gz || exit 1
+gunzip -f gzip.exe.gz || exit 1
 mv gzip.exe ${DESTDIR}/bin/
-${SRCDIR}/packaging/sign.sh ${DESTDIR}/bin/gzip.exe
+${SRCDIR}/packaging/sign.sh ${DESTDIR}/bin/gzip.exe || exit 1
 for dll in libintl-8.dll libpcre2-8-0.dll
 do \
     cp -v ${SYSROOT}/bin/${dll} ${DESTDIR}/bin
@@ -37,9 +37,9 @@ skipdlls="msvcrt ADVAPI32 CFGMGR32 GDI32 KERNEL32 MPR NETAPI32 PSAPI SHELL32 USE
 
 echo "Copy required Qt plugins"
 mkdir -p ${DESTDIR}/qt6plugins
-for plugin in imageformats platforms styles tls
+for plugin in iconengines imageformats platforms styles tls
 do \
-    cp -r ${SYSROOT}/lib/qt6/plugins/${plugin} ${DESTDIR}/qt6plugins/
+    cp -r ${SYSROOT}/lib/qt6/plugins/${plugin} ${DESTDIR}/qt6plugins/ || exit 1
 done
 
 # the copied DLLs may need more DLLs, so repeat until there is nothing left to copy
@@ -73,10 +73,10 @@ EOF
 
 for f in ${DESTDIR}/bin/*.dll
 do \
-    ${SRCDIR}/packaging/sign.sh $f
+    ${SRCDIR}/packaging/sign.sh $f || exit 1
 done
 
-cp -v lammps-gui-v${VERSION}.pdf ${DESTDIR}/LAMMPS-GUI-Manual.pdf
+cp -v lammps-gui-v${VERSION}.pdf ${DESTDIR}/LAMMPS-GUI-Manual.pdf || exit 1
 cp -v ${SRCDIR}/LICENSE ${DESTDIR}/LICENSE.txt
 unix2dos ${DESTDIR}/LICENSE.txt
 cp -v ${SRCDIR}/packaging/lammps-gui.nsis ${SRCDIR}/packaging/FileAssociation.nsh ${DESTDIR}

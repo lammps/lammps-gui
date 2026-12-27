@@ -59,7 +59,16 @@ jobs:
             wget \
             dos2unix \
             binutils \
-            gzip
+            gzip \
+            unzip
+
+    # not available as a Fedora package
+    - name: Install EnVar plugin for NSIS
+      run: |
+        curl -f -L --retry 3 -o EnVar_plugin.zip https://nsis.sourceforge.io/mediawiki/images/7/7f/EnVar_plugin.zip
+        echo "e9aa92de351345ed82795251d838f1ae9041ba35af9d381a5780c7843b01f56a  EnVar_plugin.zip" | sha256sum -c
+        unzip -j EnVar_plugin.zip Plugins/x86-unicode/EnVar.dll -d /usr/share/nsis/Plugins/x86-unicode
+        rm EnVar_plugin.zip
 
     - name: Checkout repository
       uses: actions/checkout@v7

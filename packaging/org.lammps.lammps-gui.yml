@@ -28,6 +28,7 @@ modules:
       - -D CMAKE_C_COMPILER=gcc
       - -D CMAKE_BUILD_TYPE=Release
     sources:
+      # the current commit of the git checkout that contains this file
       - type: git
-        url: https://github.com/lammps/lammps-gui.git
-        branch: main
+        path: ..
+        branch: HEAD
