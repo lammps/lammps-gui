@@ -44,13 +44,11 @@ struct DumpImageParams {
     bool atomcustom;   ///< use custom atom color/diameter properties
     bool useelements;  ///< element data available (color/diameter by element)
     bool usediameter;  ///< per-atom diameter (radius) attribute available
-    bool usesigma;     ///< Lennard-Jones sigma usable as atom radius
     bool showatoms;    ///< draw atoms
     QString atomcolor; ///< custom atom color property
     QString atomdiam;  ///< custom atom diameter property (attribute name, a "v_" atom-style
                        ///< variable reference, or a numeric diameter)
     double vdwfactor;  ///< van der Waals radius scaling factor
-    double atomSize;   ///< explicit atom size (radius)
     QString elements;  ///< pre-built `element <X> <Y> ...` argument string
     QString adiams;    ///< pre-built `adiam <i> <d> ...` argument string
 
@@ -205,6 +203,30 @@ DumpImageCommand buildDumpImageCommand(const DumpImageParams &p);
  * @return A complete `write_dump` command string
  */
 QString toWriteDumpCommand(const DumpImageCommand &c, const QString &group, const QString &file);
+
+/**
+ * @brief Get a color name for an atom type that can be used in a `dump_modify` command
+ * @param name requested color name; may be empty
+ * @param type atom type (starting from 1)
+ * @return @p name, or `type<N>` if @p name is empty or would not be a single word
+ */
+QString typeColorName(const QString &name, int type);
+
+/**
+ * @brief Apply the edited name and color components of an atom type to its color definition
+ *
+ * LAMMPS color names are global, so a changed color must not be stored under the
+ * name of a color in LAMMPS: all other objects using that name would change, too.
+ * Hence such a color is renamed to `type<N>`, unless its name was edited as well.
+ *
+ * @param old   current color definition
+ * @param name  color name from the dialog
+ * @param color color from the dialog; its components are rounded to three digits
+ * @param type  atom type (starting from 1)
+ * @return updated color definition; same as @p old, if there was no change
+ */
+QPair<QString, QColor> updateTypeColor(const QPair<QString, QColor> &old, const QString &name,
+                                       const QColor &color, int type);
 
 #endif
 

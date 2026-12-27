@@ -137,9 +137,22 @@ private:
 
     /**
      * @brief Load and display image at given index
+     *
+     * When the image cannot be read, the closest readable image is displayed
+     * instead.  The search first continues in the direction of the change from
+     * the current image, so that single steps get past an unreadable image.
+     *
      * @param idx Image index in sequence
      */
     void loadImage(int idx);
+
+    /**
+     * @brief Display the first readable image of a range of images
+     * @param from Image index to start with
+     * @param to   Last image index to try; may be smaller than @p from
+     * @return false if there is no readable image; the display is unchanged then
+     */
+    bool showFirstReadable(int from, int to);
 
     /**
      * @brief Apply rotation and flip transformations to displayed image

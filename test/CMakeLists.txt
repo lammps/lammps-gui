@@ -217,6 +217,7 @@ add_executable(test_dumpimage
   test_dumpimage.cpp
   ${CMAKE_SOURCE_DIR}/src/dumpimage.cpp
   ${CMAKE_SOURCE_DIR}/src/colormaps.cpp
+  ${CMAKE_SOURCE_DIR}/src/qaddon.cpp
 )
 
 target_include_directories(test_dumpimage PRIVATE ${CMAKE_SOURCE_DIR}/src)

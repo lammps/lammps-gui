@@ -383,7 +383,7 @@ ImageViewer::ImageViewer(const QString &fileName, LammpsWrapper *_lammps, Lammps
     renderstatus->setPixmap(idlePix);
     renderstatus->setToolTip("Render status");
     renderstatus->setObjectName("renderstatus");
-    auto *asize = new QLineEdit(QString::number(2.0 * atomSize, 'f', 2));
+    auto *asize = new QLineEdit(atomSizeText());
     auto *valid = new QDoubleValidator(1.0e-10, 1.0e10, 3, this);
     asize->setValidator(valid);
     asize->setObjectName("atomSize");
@@ -667,7 +667,6 @@ ImageViewer::ImageViewer(const QString &fileName, LammpsWrapper *_lammps, Lammps
     dobox->setChecked(showbox);
     doshiny->setChecked(shinyfactor > SHINY_CUT);
     dovdw->setChecked(vdwfactor > VDW_CUT);
-    dovdw->setEnabled(showatoms && (useelements || usediameter || usesigma));
     dobond->setChecked(autobond);
     dobond->setEnabled(hasAutobonds());
     doaxes->setChecked(showaxes);
@@ -680,6 +679,7 @@ ImageViewer::ImageViewer(const QString &fileName, LammpsWrapper *_lammps, Lammps
     updateActions();
     setLayout(mainLayout);
     mainLayout->setSizeConstraint(QLayout::SetMinAndMaxSize);
+    syncAtomSizeWidgets(); // needs the layout, like the lookups in resetView()
     adjustWindowSize();
     updateFixes();
     updateRegions();
@@ -1216,7 +1216,7 @@ void ImageViewer::loadColors()
     color_list.clear();
     for (const auto &item : arr) {
         auto obj  = item.toObject();
-        QString n = obj.value("name").toString();
+        QString n = typeColorName(obj.value("name").toString(), color_list.size() + 1);
         double r  = std::clamp(obj.value("red").toDouble(1.0), 0.0, 1.0);
         double g  = std::clamp(obj.value("green").toDouble(1.0), 0.0, 1.0);
         double b  = std::clamp(obj.value("blue").toDouble(1.0), 0.0, 1.0);
@@ -1236,8 +1236,13 @@ void ImageViewer::loadColors()
 
 void ImageViewer::saveColors()
 {
+    saveColorList(this, color_list);
+}
+
+void ImageViewer::saveColorList(QWidget *parent, const QList<QPair<QString, QColor>> &list) const
+{
     QJsonArray colors;
-    for (const auto &c : color_list) {
+    for (const auto &c : list) {
         QJsonObject obj;
         obj["name"]  = c.first;
         obj["red"]   = c.second.redF();
@@ -1251,7 +1256,7 @@ void ImageViewer::saveColors()
     lights["fill"]    = filllight;
     lights["back"]    = backlight;
 
-    saveJsonColors(this, colors, lights);
+    saveJsonColors(parent, colors, lights);
 }
 
 void ImageViewer::changeGroup(int)
@@ -1384,6 +1389,7 @@ DumpImageParams ImageViewer::gatherDumpImageParams(const QString &dumpfilename)
     } else {
         if (!atomcustom) atomcolor = "type";
     }
+    if (!useelements) adiams.clear(); // drop settings from partially identified elements
 
     usediameter = lammps->extractSetting("radius_flag") != 0;
     usesigma    = false;
@@ -1423,21 +1429,18 @@ DumpImageParams ImageViewer::gatherDumpImageParams(const QString &dumpfilename)
         }
     }
 
-    // resolve the final adiams string depending on the atom-size handling; this
-    // mirrors the show/hide decisions made in syncAtomSizeWidgets()
-    if (showatoms) {
-        if (atomcustom && atomdiam.startsWith("v_")) {
-            // an atom-style variable provides the per-atom diameters directly,
-            // so the per-type dump_modify adiam settings are not used
-            adiams.clear();
-        } else if (atomcustom && (atomdiam != "element") && (atomdiam != "diameter") &&
-                   (atomdiam != "sigma")) {
-            adiams.clear();
-            for (int i = 1; i <= ntypes; ++i)
-                adiams += QString("adiam %1 %2 ").arg(i).arg(vdwfactor * atomSize);
-        }
-    } else {
+    // resolve the final adiams string depending on the atom-size handling
+    if (!showatoms) {
         adiams.clear();
+    } else if (atomcustom &&
+               (atomdiam.startsWith("v_") || (usediameter && (atomdiam == "diameter")))) {
+        // an atom-style variable or the per-atom diameter provides the size directly,
+        // so the per-type dump_modify adiam settings are not used
+        adiams.clear();
+    } else if (usesAtomSize()) {
+        // use the same size for all atom types unless it is the default in LAMMPS
+        const double diameter = vdwfactor * atomSize;
+        adiams                = (diameter == 1.0) ? QString() : QString("adiam * %1").arg(diameter);
     }
 
     // LAMMPS-derived state
@@ -1447,7 +1450,6 @@ DumpImageParams ImageViewer::gatherDumpImageParams(const QString &dumpfilename)
     p.adiams       = adiams;
     p.useelements  = useelements;
     p.usediameter  = usediameter;
-    p.usesigma     = usesigma;
     p.haspairstyle = pair_style && (strcmp(pair_style, "none") != 0);
 
     p.body_flag      = lammps->extractSetting("body_flag");
@@ -1464,7 +1466,6 @@ DumpImageParams ImageViewer::gatherDumpImageParams(const QString &dumpfilename)
     p.atomcolor  = atomcolor;
     p.atomdiam   = atomdiam;
     p.vdwfactor  = vdwfactor;
-    p.atomSize   = atomSize;
 
     // shaped particles
     p.showbodies     = showbodies;
@@ -1581,6 +1582,25 @@ DumpImageParams ImageViewer::gatherDumpImageParams(const QString &dumpfilename)
     return p;
 }
 
+// Check whether the atom size comes from the atom-size line edit, that is when it
+// is not taken from the element, the per-atom diameter, sigma, or a variable
+bool ImageViewer::usesAtomSize() const
+{
+    if (!showatoms) return false;
+    if (atomcustom)
+        return (atomdiam != "element") && (atomdiam != "diameter") && (atomdiam != "sigma") &&
+               !atomdiam.startsWith("v_");
+    return !(useelements || usediameter || usesigma);
+}
+
+QString ImageViewer::atomSizeText() const
+{
+    // very small or large numbers occur with, e.g., SI units
+    const double diameter = 2.0 * atomSize;
+    return ((diameter > 0.2) && (diameter < 10.0)) ? QString::number(diameter, 'f', 2)
+                                                   : QString::number(diameter, 'g', 3);
+}
+
 // Show or hide the atom-size line edit and label and enable the VDW button to
 // match the resolved element/diameter/sigma state.  This is the GUI-only
 // counterpart to the adiams handling in gatherDumpImageParams() and must be
@@ -1594,16 +1614,7 @@ void ImageViewer::syncAtomSizeWidgets()
 
     button->setEnabled(true);
 
-    bool showsize;
-    if (!showatoms) {
-        showsize = false;
-    } else if (atomcustom) {
-        showsize = (atomdiam != "element") && (atomdiam != "diameter") && (atomdiam != "sigma") &&
-                   !atomdiam.startsWith("v_");
-    } else {
-        showsize = !(useelements || usediameter || usesigma);
-    }
-
+    const bool showsize = usesAtomSize();
     edit->setEnabled(showsize);
     label->setEnabled(showsize);
     if (showsize) {

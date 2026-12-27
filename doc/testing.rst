@@ -478,8 +478,11 @@ that assembles the LAMMPS ``dump image`` and ``dump_modify`` arguments from a
 - The default BWR color map, named and reversed continuous maps, discrete
   bond color maps, and the canonical stops of the perceptual maps
 - Element-based vs. type-based coloring (no color map for type coloring)
-- Explicit color map ranges, atom diameters taken from a variable, hidden
-  atoms, and a dynamic view center (which is always emitted)
+- Explicit color map ranges, hidden atoms, and a dynamic view center (which
+  is always emitted)
+- Atom diameters taken from a variable, the per-atom diameter, or a number
+- Names of per-type colors: replacing missing or unusable names and not
+  redefining the colors in LAMMPS when a color is edited
 - The optional rendering effects (depth cue, defocus, outline, specular
   highlights, metal effect, gamma, and SSAO samples), which are emitted
   only when they differ from their defaults, and the clamping of

@@ -294,6 +294,10 @@ command from the same pieces.
 
 .. doxygenfunction:: toWriteDumpCommand
 
+.. doxygenfunction:: typeColorName
+
+.. doxygenfunction:: updateTypeColor
+
 -----
 
 Color Maps

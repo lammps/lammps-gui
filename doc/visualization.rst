@@ -41,11 +41,13 @@ instance when using reduced (= 'lj') `units
 current pair style and if it is a Lennard-Jones type potential, it will
 extract the *sigma* parameter for each atom type and assign atom
 diameters from those numbers.  When using an atom style where the atom
-diameters are set directly on a per-atom basis, LAMMPS will use that
-value.  For cases where atom diameters are not auto-detected or you want
-to override the choice, you can configure it in the *Atom/Bond* settings
-dialog (see below).  The default value is inferred from the x-direction
-lattice spacing.
+diameters are set directly on a per-atom basis, those values are used
+instead.  If the elements are known as well, this applies only to the
+VDW style.  For cases where atom diameters are not auto-detected, the
+same diameter is used for all atoms: it can be set in the **Atom Size**
+field of the toolbar, and its default value is inferred from the
+x-direction lattice spacing.  You can override the automatic choice in
+the *Atom/Bond* settings dialog (see below).
 
 For particles that use `atom styles
 <https://docs.lammps.org/atom_style.html>`_ "body", "ellipsoid", "line",
@@ -211,10 +213,10 @@ The **menu bar row** has:
 - The **busy indicator**, a small palette icon that is colored |palette|
   while LAMMPS is rendering a new image and grayed out |inactive| when
   rendering is complete.
-- The **Atom size** text field, where the atom diameter can be
+- The **Atom Size** text field, where the atom diameter can be
   adjusted.  This field is only visible when the atom diameter is not
   automatically set.
-- The **Bond size** text field, where the bond diameter can be
+- The **Bond Size** text field, where the bond diameter can be
   adjusted.  This field is only visible when the bond diameter is not
   automatically set and display of explicit or implicit bonds is enabled.
 - The **Width** spin box where the image width can be set.  It can be
@@ -594,10 +596,12 @@ The dialog contains the following sections:
      data is available), *type*, atom-style variables (`v_<name>`)
      defined in the current simulation state, and a few pre-defined
      choices for custom atom diameters.  The text field can be edited
-     and a different custom diameter entered.  Selecting an atom-style
-     variable uses its per-atom value directly as the atom diameter;
-     this allows, for example, applying a scaling factor to a per-atom
-     property.  Per-atom data from computes and fixes are not offered
+     and a different custom diameter entered.  Atoms are drawn at 80% of
+     such a custom diameter with the VDW style and at 25% with the
+     ball-and-stick style.  Selecting *diameter* or an atom-style variable
+     uses its per-atom value directly as the atom diameter with either
+     style; a variable allows, for example, applying a scaling factor to a
+     per-atom property.  Per-atom data from computes and fixes are not offered
      directly, but they can be referenced from an atom-style variable,
      which then also allows scaling them to suitable diameters.
    - **Opacity**: The transparency of atoms (range: 0.0 -- 1.0, where 1.0
@@ -907,6 +911,12 @@ updated with the colors in the dialog and expanded, if needed.  When the
 list of colors retained.  Clicking on the "Reset" button will reset the
 list of colors to its default values.
 
+When the components of a color are changed, but not its name, and the
+name is that of a color predefined in LAMMPS, then the color is renamed
+to "type<N>", with <N> being the atom type.  Otherwise the predefined
+color would be changed for all other objects in the image, too.  Color
+names must be a single word.
+
 With the "Load from JSON" button a list of definitions for per-type
 colors is loaded from a `JSON format <https://www.json.org/>`_ file.
 The list may contain either more or fewer definitions than the current
@@ -936,7 +946,8 @@ restore a previous color assignment.
   corresponding color component given as a floating point number in the
   range from 0.0 to 1.0 inclusive.  Each color definition may also
   have a "name" entry with the name of the color; both LAMMPS-GUI and
-  LAMMPS write it.  The "lights" object is *optional*
+  LAMMPS write it.  LAMMPS-GUI uses the name "type<N>" for a color
+  without a name, with <N> being its position in the list.  The "lights" object is *optional*
   (LAMMPS-GUI will display a warning if it is missing) and contains the
   intensity settings for the four light sources: "ambient", "key",
   "fill", and "back" also in the range from 0.0 to 1.0 inclusive.
@@ -955,11 +966,13 @@ restore a previous color assignment.
             {
                 "blue": 0,
                 "green": 0,
+                "name": "myred",
                 "red": 0.9
             },
             {
                 "blue": 0,
                 "green": 0.9,
+                "name": "mygreen",
                 "red": 0
             }
          ],
@@ -1112,7 +1125,9 @@ following controls, organized from left to right:
   WEBM, and animated GIF.  The file format is determined by the file name
   extension.  Any active image transformations (zoom, rotation, mirroring,
   see below) are applied to the exported movie, and its frame rate is
-  set from the **Delay** setting.
+  set from the **Delay** setting.  With FFmpeg, a black row or column of
+  pixels is added to images with an odd height or width for MP4, M4V, MKV,
+  and MOV files, since their video encoder requires even numbers.
 - **Save current image** (`Ctrl-S`): Save the currently displayed image
   to a file, including any applied transformations (zoom, rotation,
   mirroring, see below).  The file format is inferred from the file name

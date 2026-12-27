@@ -39,6 +39,7 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QShowEvent>
+#include <QSignalBlocker>
 #include <QSlider>
 #include <QSpacerItem>
 #include <QSpinBox>
@@ -52,6 +53,31 @@
 namespace {
 constexpr int LAYOUT_SPACING = 6;
 constexpr int EXTRA_HEIGHT   = 130;
+
+// check if one of the programs that can create a movie file is available
+bool haveMovieExport()
+{
+    return hasExe("ffmpeg") || hasExe("magick") || hasExe("convert");
+}
+
+// run the program that creates the movie file and report when it fails
+void runMovieTool(QWidget *parent, const QString &name, const QString &exe, const QStringList &args)
+{
+    QProcess tool;
+    tool.start(exe, args);
+    if (!tool.waitForFinished(-1)) {
+        critical(parent, "Movie Creation Error",
+                 "Running " + name + " failed:", tool.errorString());
+        return;
+    }
+    if ((tool.exitStatus() == QProcess::NormalExit) && (tool.exitCode() == 0)) return;
+
+    auto err = QString::fromLocal8Bit(tool.readAllStandardError());
+    // trim off the verbose FFmpeg configuration dump and skip to the error message
+    const int start = err.indexOf("Error");
+    if (start > 0) err.remove(0, start);
+    critical(parent, "Movie Creation Error", name + " returned:", err);
+}
 } // namespace
 
 SlideShow::SlideShow(const QString &fileName, LammpsGui *_lammpsgui, QWidget *parent) :
@@ -119,7 +145,7 @@ SlideShow::SlideShow(const QString &fileName, LammpsGui *_lammpsgui, QWidget *pa
 
     auto *tomovie = new QPushButton(QIcon(":/icons/export-movie.svg"), "");
     tomovie->setToolTip("Export to movie file");
-    tomovie->setEnabled(hasExe("ffmpeg") || hasExe("magick") || hasExe("convert"));
+    tomovie->setEnabled(haveMovieExport());
 
     auto *toimage = new QPushButton(QIcon(":/icons/document-save-as.svg"), "");
     toimage->setToolTip("Export to image file");
@@ -370,7 +396,6 @@ void SlideShow::addImage(const QString &filename, const QString &label)
     if (lammpsgui || lastidx == 0) {
         // live mode: display every incoming image; or first image in any mode
         loadImage(lastidx);
-        scrollBar->setValue(lastidx);
     } else {
         // viewer mode, non-first image: dimensions already captured above;
         // update the counter total and resize without reloading the display
@@ -480,6 +505,7 @@ void SlideShow::clear()
 {
     imagefiles.clear();
     imagelabels.clear();
+    current = 0;
     image.fill(Qt::black);
     imageLabel->setPixmap(QPixmap::fromImage(image));
     imageLabel->resize(image.width(), image.height());
@@ -586,31 +612,45 @@ void SlideShow::purgeCache()
 
 void SlideShow::loadImage(int idx)
 {
-    if ((idx < 0) || (idx >= imagefiles.size())) return;
+    const int last = imagefiles.size() - 1;
+    if ((idx < 0) || (idx > last)) return;
 
-    do {
+    const bool back = idx < current;
+    if (!showFirstReadable(idx, back ? 0 : last)) showFirstReadable(idx, back ? last : 0);
+
+    // move the slider back if there is no readable image at all
+    const QSignalBlocker blocker(scrollBar);
+    scrollBar->setValue(current);
+}
+
+bool SlideShow::showFirstReadable(int from, int to)
+{
+    if (imagefiles.isEmpty()) return false;
+
+    const int step = (from <= to) ? 1 : -1;
+    for (int idx = from; idx != to + step; idx += step) {
         const QImage newImage = cache.readImage(imagefiles[idx]);
+        if (newImage.isNull()) continue;
 
-        // There was an error reading the image file. Try reading the previous image instead.
-        if (newImage.isNull()) {
-            --idx;
-        } else {
-            rawImage  = newImage;
-            maxwidth  = qMax(maxwidth, newImage.width());
-            maxheight = qMax(maxheight, newImage.height());
-            applyImageTransform();
-            imageCounter->setText(
-                QString("Image %1 / %2 :").arg(idx + 1, 3).arg(imagefiles.size(), 3));
-            imageName->setText(imagelabels[idx]);
-            imageName->setToolTip(imagefiles[idx]);
-            current = idx;
-            break;
+        rawImage  = newImage;
+        maxwidth  = qMax(maxwidth, newImage.width());
+        maxheight = qMax(maxheight, newImage.height());
+        applyImageTransform();
+        imageCounter->setText(QString("Image %1 / %2 :").arg(idx + 1, 3).arg(imagefiles.size(), 3));
+        imageName->setText(imagelabels[idx]);
+        imageName->setToolTip(imagefiles[idx]);
+        current = idx;
+        {
+            // the image is already on display, so do not load it again
+            const QSignalBlocker blocker(scrollBar);
+            scrollBar->setValue(idx);
         }
-    } while (idx >= 0);
-    scrollBar->setValue(idx);
-    adjustWindowSize();
-    // a display may have converted the image and thus filled the cache
-    updateCacheIndicator();
+        adjustWindowSize();
+        // a display may have converted the image and thus filled the cache
+        updateCacheIndicator();
+        return true;
+    }
+    return false;
 }
 
 void SlideShow::copy()
@@ -676,6 +716,12 @@ void SlideShow::saveCurrentImage()
 
 void SlideShow::movie()
 {
+    if (!haveMovieExport()) {
+        warning(this, "Export to Movie File",
+                "Exporting a movie requires that either FFmpeg or ImageMagick is installed.");
+        return;
+    }
+
     const QString fileName = askSaveFileName(
         this, "Export to Movie File", defaultFileStem(filename) + ".mp4", Cfg::FILTER_MOVIE, "mp4");
     if (fileName.isEmpty()) return;
@@ -722,6 +768,13 @@ void SlideShow::movie()
             }
             if (imageFlipH) filters += "hflip,";
             if (imageFlipV) filters += "vflip,";
+
+            // The H.264 encoder rejects images with an odd width or height when using
+            // the most widely supported yuv420p pixel format, so add a row or column
+            const QString suffix = QFileInfo(fileName).suffix().toLower();
+            const bool useh264   = QStringList{"mp4", "m4v", "mkv", "mov"}.contains(suffix);
+            if (useh264) filters += "pad=ceil(iw/2)*2:ceil(ih/2)*2,";
+
             if (!filters.isEmpty()) {
                 // chop off trailing comma
                 filters.resize(filters.size() - 1);
@@ -729,11 +782,11 @@ void SlideShow::movie()
             }
 
             // set encoder explicitly and tune settings based on file name extension
-            if (fileName.endsWith(".mp4") || fileName.endsWith(".mkv"))
+            if (useh264)
                 args << "-c:v" << "libx264" << "-preset" << "slow" << "-crf" << "22"
                      << "-tune" << "animation" << "-pix_fmt" << "yuv420p";
             // VP9 must set bitrate to 0 to enable constant quality setting
-            if (fileName.endsWith(".webm"))
+            if (suffix == "webm")
                 args << "-c:v" << "libvpx-vp9" << "-crf" << "24" << "-row-mt" << "1"
                      << "-pix_fmt" << "yuv420p" << "-b:v" << "0";
             else
@@ -746,16 +799,7 @@ void SlideShow::movie()
 
             args << fileName;
 
-            QProcess ffmpeg;
-            ffmpeg.start(findExe("ffmpeg"), args);
-            ffmpeg.waitForFinished(-1);
-            if (ffmpeg.exitCode()) {
-                auto err = ffmpeg.readAllStandardError();
-                // trim off the verbose FFMpeg configuration dump and skip to the error message
-                int eol = err.indexOf("Error");
-                if (eol > 0) err.replace(0, eol, "");
-                critical(this, "Movie Creation Error", "FFMpeg returned:", err);
-            }
+            runMovieTool(this, "FFmpeg", findExe("ffmpeg"), args);
         } else {
             warning(this, "SlideShow Error",
                     "Cannot create temporary file for generating movie:", concatfile.errorString());
@@ -774,35 +818,22 @@ void SlideShow::movie()
         if (imageFlipV) args << "-flip";
         args << fileName;
 
-        // run the conversion command
-        QProcess convert;
-        convert.start(cmd, args);
-        convert.waitForFinished(-1);
-        if (convert.exitCode()) {
-            auto err = convert.readAllStandardError();
-            int eol  = err.indexOf("Error");
-            if (eol > 0) err.replace(0, eol, "");
-            critical(this, "Movie Creation Error", "ImageMagick returned:", err);
-        }
+        runMovieTool(this, "ImageMagick", cmd, args);
     }
 }
 
 void SlideShow::first()
 {
-    current = startIdx();
-    loadImage(current);
+    showFirstReadable(startIdx(), stopIdx());
 }
 
 void SlideShow::last()
 {
-    current = stopIdx();
-    loadImage(current);
+    showFirstReadable(stopIdx(), startIdx());
 }
 
 void SlideShow::play()
 {
-    // if we do not loop, start animation from beginning of the active range
-    if (!doLoop) current = startIdx();
     auto *delay = findChild<QSpinBox *>("delay");
 
     if (playtimer) {
@@ -811,6 +842,8 @@ void SlideShow::play()
         playtimer = nullptr;
         if (delay) delay->setEnabled(true);
     } else {
+        // if we do not loop, start animation from beginning of the active range
+        if (!doLoop) first();
         playtimer = new QTimer(this);
         connect(playtimer, &QTimer::timeout, this, &SlideShow::next);
         playtimer->start(timerDelay);
@@ -827,31 +860,28 @@ void SlideShow::next()
 {
     const int lo = startIdx();
     const int hi = stopIdx();
-    ++current;
-    if (current > hi) {
-        if (doLoop) {
-            current = lo;
-        } else {
-            // stop animation at the end of the active range
-            if (playtimer) play();
-            current = hi;
-        }
-    }
-    loadImage(current);
+    if ((current < hi) && showFirstReadable(std::max(current + 1, lo), hi)) return;
+
+    // there is no further image to display in the active range
+    if (doLoop)
+        showFirstReadable(lo, hi);
+    else if (playtimer)
+        play(); // stop the animation
+    else
+        showFirstReadable(hi, lo);
 }
 
 void SlideShow::prev()
 {
     const int lo = startIdx();
     const int hi = stopIdx();
-    --current;
-    if (current < lo) {
-        if (doLoop)
-            current = hi;
-        else
-            current = lo;
-    }
-    loadImage(current);
+    if ((current > lo) && showFirstReadable(std::min(current - 1, hi), lo)) return;
+
+    // there is no further image to display in the active range
+    if (doLoop)
+        showFirstReadable(hi, lo);
+    else
+        showFirstReadable(lo, hi);
 }
 
 void SlideShow::loop()

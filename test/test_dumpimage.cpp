@@ -28,12 +28,10 @@ DumpImageParams makeParams()
     p.atomcustom  = false;
     p.useelements = false;
     p.usediameter = false;
-    p.usesigma    = false;
     p.showatoms   = true;
     p.atomcolor   = "type";
     p.atomdiam    = "type";
     p.vdwfactor   = 0.5; // do_vdw == false
-    p.atomSize    = 1.0;
     p.elements    = "element ";
     p.adiams      = "";
 
@@ -301,6 +299,55 @@ TEST(DumpImageCommand, AtomSizeByVariable)
     p.vdwfactor   = 2.0; // do_vdw true
     cmd           = buildCmd(p);
     EXPECT_TRUE(cmd.contains(" type v_scale ")) << cmd.toStdString();
+}
+
+TEST(DumpImageCommand, AtomSizeByDiameter)
+{
+    // without knowing the elements, the per-atom diameter is the only source
+    auto p        = makeParams();
+    p.usediameter = true;
+    QString cmd   = buildCmd(p);
+    EXPECT_TRUE(cmd.contains(" type diameter ")) << cmd.toStdString();
+
+    // with known elements, the per-atom diameter is only used for the VDW style
+    p.useelements = true;
+    p.elements    = "element C H ";
+    p.adiams      = "adiam 1 0.85 adiam 2 0.6 ";
+    cmd           = buildCmd(p);
+    EXPECT_TRUE(cmd.contains(" element type ")) << cmd.toStdString();
+    EXPECT_TRUE(cmd.contains(" adiam 1 0.85"));
+    p.vdwfactor = 1.6;
+    cmd         = buildCmd(p);
+    EXPECT_TRUE(cmd.contains(" element diameter ")) << cmd.toStdString();
+
+    // an explicit choice does not depend on the style
+    p.atomcustom = true;
+    p.atomcolor  = "type";
+    p.atomdiam   = "diameter";
+    p.adiams     = "";
+    p.vdwfactor  = 0.5;
+    cmd          = buildCmd(p);
+    EXPECT_TRUE(cmd.contains(" type diameter ")) << cmd.toStdString();
+    EXPECT_FALSE(cmd.contains(" adiam "));
+}
+
+TEST(DumpImageCommand, AtomSizeByNumber)
+{
+    // the settings for the size are used for customized and default sizes alike
+    auto p      = makeParams();
+    p.adiams    = "adiam * 0.75";
+    QString cmd = buildCmd(p);
+    EXPECT_TRUE(cmd.contains(" type type ")) << cmd.toStdString();
+    EXPECT_TRUE(cmd.contains(" adiam * 0.75"));
+
+    p.atomcustom = true;
+    p.atomdiam   = "3.0";
+    cmd          = buildCmd(p);
+    EXPECT_TRUE(cmd.contains(" type type ")) << cmd.toStdString();
+    EXPECT_TRUE(cmd.contains(" adiam * 0.75"));
+
+    p.adiams = "";
+    EXPECT_FALSE(buildCmd(p).contains(" adiam "));
 }
 
 TEST(DumpImageCommand, NoAtoms)
@@ -686,6 +733,43 @@ TEST(DumpImageCommand, PerceptualColorMapsUseCanonicalStops)
     cmd        = buildCmd(p);
     EXPECT_TRUE(cmd.contains(" color map1 0.190 0.072 0.232")) << cmd.toStdString();
     EXPECT_TRUE(cmd.contains(" color map6 0.480 0.016 0.011"));
+}
+
+TEST(TypeColors, NameIsUsable)
+{
+    EXPECT_EQ(typeColorName("red", 1), QString("red"));
+    EXPECT_EQ(typeColorName("my-color_2", 1), QString("my-color_2"));
+    // a color without a name or with a name that would break the command
+    EXPECT_EQ(typeColorName("", 3), QString("type3"));
+    EXPECT_EQ(typeColorName("light blue", 4), QString("type4"));
+    EXPECT_EQ(typeColorName("red\n", 5), QString("type5"));
+}
+
+TEST(TypeColors, UpdateKeepsLammpsColors)
+{
+    const QPair<QString, QColor> green{"forestgreen", QColor(34, 139, 34)};
+
+    // same color after rounding to the three digits used in the dialog
+    auto result = updateTypeColor(green, "forestgreen", QColor::fromRgbF(0.133, 0.545, 0.133), 2);
+    EXPECT_EQ(result, green);
+
+    // a changed color must not redefine the color in LAMMPS
+    const auto changed = QColor::fromRgbF(0.133, 0.700, 0.133);
+    result             = updateTypeColor(green, "forestgreen", changed, 2);
+    EXPECT_EQ(result.first, QString("type2"));
+    EXPECT_EQ(result.second, changed);
+
+    // other names are kept, whether they were changed or not
+    result = updateTypeColor(green, "leaf", changed, 2);
+    EXPECT_EQ(result.first, QString("leaf"));
+    EXPECT_EQ(result.second, changed);
+    result = updateTypeColor({"leaf", green.second}, "leaf", changed, 2);
+    EXPECT_EQ(result.first, QString("leaf"));
+
+    // changing only the name keeps the exact color
+    result = updateTypeColor(green, "leaf", QColor::fromRgbF(0.133, 0.545, 0.133), 2);
+    EXPECT_EQ(result.first, QString("leaf"));
+    EXPECT_EQ(result.second, green.second);
 }
 
 } // namespace

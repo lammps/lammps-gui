@@ -71,6 +71,7 @@
           <li>don't delete the selection after drag-n-drop</li>
           <li>move busy state handling to LAMMPS-GUI itself instead of querying LAMMPS</li>
           <li>make keyboard shortcuts consistent, especially for Ctrl-/ and Ctrl-Enter</li>
+          <li>small tweaks to slideshow and imageviewer</li>
         </ul>
       </description>
     </release>

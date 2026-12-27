@@ -14,9 +14,11 @@
 #include "constants.h"
 
 #include "colormaps.h"
+#include "qaddon.h"
 
 #include <QRegularExpression>
 #include <algorithm>
+#include <cmath>
 
 // LAMMPS dump_image built-in defaults. The builder emits a color, color map,
 // light, or transparency setting only when it differs from these, so the
@@ -213,14 +215,16 @@ DumpImageCommand buildDumpImageCommand(const DumpImageParams &p)
                                                                   : p.atomcolor;
     d += blank + atomColorTok;
 
-    // atom diameter
+    // atom diameter: per-atom diameters are the only source for the atom size
+    // unless the elements are known, too. In that case they are used for the VDW
+    // style and the smaller ball-and-stick style is derived from the element
     if (!p.atomcustom) {
-        if (p.usediameter && do_vdw)
+        if (p.usediameter && (do_vdw || !p.useelements))
             d += blank + "diameter";
         else
             d += " type";
     } else {
-        if ((p.atomdiam == "diameter") && p.usediameter && do_vdw)
+        if ((p.atomdiam == "diameter") && p.usediameter)
             d += blank + "diameter";
         else if (p.atomdiam.startsWith("v_"))
             d += blank + p.atomdiam;
@@ -375,9 +379,8 @@ DumpImageCommand buildDumpImageCommand(const DumpImageParams &p)
     // a gamma value of 1.0 renders the summed up light contributions unchanged
     if (p.gammaval != DEF_GAMMA) m += QString(" gamma %1").arg(qBound(0.1, p.gammaval, 10.0));
 
-    if (p.useelements) m += blank + p.elements + blank + p.adiams + blank;
-    if (p.usesigma) m += blank + p.adiams + blank;
-    if (!p.useelements && !p.usesigma && (p.atomSize != 1.0)) m += blank + p.adiams + blank;
+    if (p.useelements) m += blank + p.elements;
+    if (!p.adiams.isEmpty()) m += blank + p.adiams + blank;
 
     // apply the selected color map only when atoms are colored by a per-atom
     // value; for type/element coloring the map is unused, so omit it
@@ -399,6 +402,25 @@ QString toWriteDumpCommand(const DumpImageCommand &c, const QString &group, cons
     if (!c.dofixes) cmd += " noinit";
     cmd += " modify" + c.modifyargs;
     return cmd;
+}
+
+QString typeColorName(const QString &name, int type)
+{
+    static const QRegularExpression valid(QStringLiteral(R"(^[\w.:+-]+\z)"));
+    return valid.match(name).hasMatch() ? name : QString("type%1").arg(type);
+}
+
+QPair<QString, QColor> updateTypeColor(const QPair<QString, QColor> &old, const QString &name,
+                                       const QColor &color, int type)
+{
+    // the dialog shows and returns three digits, so a smaller difference is no change
+    constexpr double THRESHOLD = 0.00051;
+    const bool changed         = (std::fabs(old.second.redF() - color.redF()) > THRESHOLD) ||
+                                 (std::fabs(old.second.greenF() - color.greenF()) > THRESHOLD) ||
+                                 (std::fabs(old.second.blueF() - color.blueF()) > THRESHOLD);
+
+    const bool rename = changed && (name == old.first) && lammpsImageColors().contains(name);
+    return {typeColorName(rename ? QString() : name, type), changed ? color : old.second};
 }
 
 // Local Variables:

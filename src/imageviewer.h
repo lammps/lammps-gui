@@ -164,6 +164,10 @@ private:
     DumpImageParams gatherDumpImageParams(const QString &dumpfilename);
     /// Show/hide the atom-size widgets to match the resolved element/diameter state
     void syncAtomSizeWidgets();
+    /// Check if the atom size is taken from the atom-size widget
+    bool usesAtomSize() const;
+    /// Get the current atom size as (diameter) text for the atom-size widgets
+    QString atomSizeText() const;
     /// @}
 
     /// @name dialog row builders/readers used by the *Settings() slots
@@ -177,8 +181,11 @@ private:
                             std::map<std::string, ImageInfo *> &items);
     /// Read back the region table rows into the regions map
     void readRegionRows(QGridLayout *layout);
-    /// Read back the atom-type color table rows into color_list
-    void readColorRows(QGridLayout *layout, int colorstart, int numtypes);
+    /// Get the per-type colors from the rows of the atom-type color table
+    QList<QPair<QString, QColor>> readColorRows(QGridLayout *layout, int colorstart,
+                                                int numtypes) const;
+    /// Save a list of colors and the current light levels to a JSON file
+    void saveColorList(QWidget *parent, const QList<QPair<QString, QColor>> &list) const;
     /// @}
 
     /**

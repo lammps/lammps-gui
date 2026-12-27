@@ -19,6 +19,7 @@
 
 #include "colormaps.h"
 #include "constants.h"
+#include "dumpimage.h"
 #include "helpers.h"
 #include "lammpsgui.h"
 #include "lammpswrapper.h"
@@ -768,11 +769,7 @@ void ImageViewer::atomSettings()
     for (const auto &prop : atom_properties)
         if (prop.startsWith("v_")) aditems << prop;
     aditems << "3.50" << "5.00" << "3.00" << "2.00";
-    if ((atomSize > 0.1) && (atomSize < 5.0)) {
-        aditems << QString::number(2.0 * atomSize, 'f', 2);
-    } else {
-        aditems << QString::number(2.0 * atomSize, 'g', 3);
-    }
+    aditems << atomSizeText();
     // re-offer the previous selection, except for a variable reference: the
     // still-defined variables are already in the list and a stale reference
     // would make LAMMPS fail to render
@@ -1545,37 +1542,27 @@ void ImageViewer::regionSettings()
     createImage();
 }
 
-void ImageViewer::readColorRows(QGridLayout *layout, int colorstart, int numtypes)
+QList<QPair<QString, QColor>> ImageViewer::readColorRows(QGridLayout *layout, int colorstart,
+                                                         int numtypes) const
 {
-    // expand color_list if more types than existing colors
-    int old_size = color_list.size();
-    for (int i = color_list.size(); i < numtypes; ++i)
-        color_list.append(color_list[i % old_size]);
+    // return the widget text of a column or the fallback if it is not valid
+    auto cellText = [layout](int row, int col, const QString &fallback) {
+        auto *item = layout->itemAtPosition(row, col);
+        auto *edit = item ? qobject_cast<QLineEdit *>(item->widget()) : nullptr;
+        return (edit && edit->hasAcceptableInput()) ? edit->text() : fallback;
+    };
 
+    QList<QPair<QString, QColor>> colors;
     for (int i = 1; i <= numtypes; ++i) {
-        QString n = color_list[i - 1].first;
-        double r  = color_list[i - 1].second.redF();
-        double g  = color_list[i - 1].second.greenF();
-        double b  = color_list[i - 1].second.blueF();
-
-        auto *item = layout->itemAtPosition(i + colorstart, 2);
-        auto *rgb  = item ? qobject_cast<QLineEdit *>(item->widget()) : nullptr;
-        if (rgb) n = rgb->text();
-
-        item = layout->itemAtPosition(i + colorstart, 3);
-        rgb  = item ? qobject_cast<QLineEdit *>(item->widget()) : nullptr;
-        if (rgb && rgb->hasAcceptableInput()) r = rgb->text().toDouble();
-
-        item = layout->itemAtPosition(i + colorstart, 4);
-        rgb  = item ? qobject_cast<QLineEdit *>(item->widget()) : nullptr;
-        if (rgb && rgb->hasAcceptableInput()) g = rgb->text().toDouble();
-
-        item = layout->itemAtPosition(i + colorstart, 5);
-        rgb  = item ? qobject_cast<QLineEdit *>(item->widget()) : nullptr;
-        if (rgb && rgb->hasAcceptableInput()) b = rgb->text().toDouble();
-
-        color_list[i - 1] = {n, QColor::fromRgbF(r, g, b)};
+        const auto &old = color_list[(i - 1) % color_list.size()];
+        const int row   = i + colorstart;
+        const double r  = cellText(row, 3, QString::number(old.second.redF())).toDouble();
+        const double g  = cellText(row, 4, QString::number(old.second.greenF())).toDouble();
+        const double b  = cellText(row, 5, QString::number(old.second.blueF())).toDouble();
+        colors.append(
+            updateTypeColor(old, cellText(row, 2, old.first), QColor::fromRgbF(r, g, b), i));
     }
+    return colors;
 }
 
 void ImageViewer::colorSettings()
@@ -1737,11 +1724,10 @@ void ImageViewer::colorSettings()
 
                 for (int i = 1; i <= numtypes; ++i) {
                     auto obj  = arr[(i - 1) % arr.size()].toObject();
-                    QString n = obj.value("name").toString();
-                    if (n.isEmpty()) n = QString("type%1").arg(i);
-                    double r = std::clamp(obj.value("red").toDouble(1.0), 0.0, 1.0);
-                    double g = std::clamp(obj.value("green").toDouble(1.0), 0.0, 1.0);
-                    double b = std::clamp(obj.value("blue").toDouble(1.0), 0.0, 1.0);
+                    QString n = typeColorName(obj.value("name").toString(), i);
+                    double r  = std::clamp(obj.value("red").toDouble(1.0), 0.0, 1.0);
+                    double g  = std::clamp(obj.value("green").toDouble(1.0), 0.0, 1.0);
+                    double b  = std::clamp(obj.value("blue").toDouble(1.0), 0.0, 1.0);
 
                     auto *iconItem = layout->itemAtPosition(i + colorstart, 1);
                     if (auto *but =
@@ -1773,39 +1759,7 @@ void ImageViewer::colorSettings()
     // Connect Save JSON button: read current dialog widget values and save to JSON
     connect(saveJson, &QPushButton::released, &colorview,
             [&colorview, layout, colorstart, numtypes, this]() {
-                QJsonArray colors;
-                for (int i = 1; i <= numtypes; ++i) {
-                    double r = 1.0, g = 1.0, b = 1.0;
-                    QString n;
-                    auto *item = layout->itemAtPosition(i + colorstart, 2);
-                    if (auto *w = qobject_cast<QLineEdit *>(item ? item->widget() : nullptr))
-                        n = w->text();
-                    item = layout->itemAtPosition(i + colorstart, 3);
-                    if (auto *w = qobject_cast<QLineEdit *>(item ? item->widget() : nullptr))
-                        if (w->hasAcceptableInput()) r = w->text().toDouble();
-                    item = layout->itemAtPosition(i + colorstart, 4);
-                    if (auto *w = qobject_cast<QLineEdit *>(item ? item->widget() : nullptr))
-                        if (w->hasAcceptableInput()) g = w->text().toDouble();
-                    item = layout->itemAtPosition(i + colorstart, 5);
-                    if (auto *w = qobject_cast<QLineEdit *>(item ? item->widget() : nullptr))
-                        if (w->hasAcceptableInput()) b = w->text().toDouble();
-                    QJsonObject obj;
-                    obj["name"]  = n;
-                    obj["red"]   = r;
-                    obj["green"] = g;
-                    obj["blue"]  = b;
-                    colors.append(obj);
-                }
-                QJsonObject lights;
-                lights["ambient"] = ambientlight;
-                lights["key"]     = keylight;
-                lights["fill"]    = filllight;
-                lights["back"]    = backlight;
-
-                QJsonObject root;
-                root["colors"] = colors;
-                root["lights"] = lights;
-                saveJsonColors(&colorview, colors, lights);
+                saveColorList(&colorview, readColorRows(layout, colorstart, numtypes));
             });
 
     bottomlayout->addWidget(cancel);
@@ -1853,7 +1807,14 @@ void ImageViewer::colorSettings()
     if (cv == RESET_ALL_COLORS) {
         resetColors();
     } else {
-        readColorRows(layout, colorstart, numtypes);
+        // keep the colors that are not used by the current system
+        const auto colors = readColorRows(layout, colorstart, numtypes);
+        for (int i = 0; i < numtypes; ++i) {
+            if (i < color_list.size())
+                color_list[i] = colors[i];
+            else
+                color_list.append(colors[i]);
+        }
     }
     createImage();
 }
