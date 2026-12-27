@@ -323,6 +323,9 @@ window in the combined layout.  Test cases cover:
 - A transient view surviving its dock being torn down first
 - A docked view keeping its monospace document font when it inherits the
   main window's font
+- A view with a window of its own leaving a shortcut to the application-wide
+  menus in its menu bar when both bind it, and keeping its other shortcuts
+- Walking the panels skipping those behind a tab
 
 test_shellprompt.cpp
 --------------------
@@ -989,7 +992,7 @@ Dependencies
 ^^^^^^^^^^^^
 
 - **GoogleTest**: Automatically fetched via CMake FetchContent (v1.18.0)
-- **Qt6**: Required for Qt-dependent functions (Widgets component)
+- **Qt6**: Required for Qt-dependent functions (Test and Widgets components)
 - **CTest**: Part of CMake, used for test execution
 - **Xvfb**: The ``xvfb-run`` script and a supported screenshooter program
   (``magick``, ``import``, ``xfce4-screenshooter``, or

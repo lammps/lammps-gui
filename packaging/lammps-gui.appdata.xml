@@ -70,6 +70,7 @@
           <li>undo "shell cd" before saving a file so it will save to its original location</li>
           <li>don't delete the selection after drag-n-drop</li>
           <li>move busy state handling to LAMMPS-GUI itself instead of querying LAMMPS</li>
+          <li>make keyboard shortcuts consistent, especially for Ctrl-/ and Ctrl-Enter</li>
         </ul>
       </description>
     </release>

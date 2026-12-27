@@ -515,13 +515,13 @@ ImageViewer::ImageViewer(const QString &fileName, LammpsWrapper *_lammps, Lammps
 
     auto *setviz = new QPushButton("G&lobal");
     setviz->setToolTip("Open dialog for global graphics settings");
-    auto *atomviz = new QPushButton("&Atoms/Bonds");
+    auto *atomviz = new QPushButton("Atoms/&Bonds");
     atomviz->setToolTip("Open dialog for atom and bond settings");
     auto *fixviz = new QPushButton("&Compute/Fix");
     fixviz->setToolTip("Open dialog for visualizing extra graphics from computes and fixes");
     fixviz->setObjectName("image_styles");
     fixviz->setEnabled(false);
-    auto *regviz = new QPushButton("&Regions");
+    auto *regviz = new QPushButton("Regio&ns");
     regviz->setToolTip("Open dialog for visualizing regions");
     regviz->setObjectName("regions");
     regviz->setEnabled(false);

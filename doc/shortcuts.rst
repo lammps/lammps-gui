@@ -132,8 +132,12 @@ also rebind shortcuts for window-specific actions:
   `Ctrl-C` copies it to the clipboard, `Ctrl-D` copies the
   ``dump image`` / ``dump_modify`` commands to the clipboard.
 - *Slide Show* window: `Ctrl-S` saves the currently displayed image,
-  `Ctrl-C` copies it to the clipboard, `Ctrl-E` exports the
+  `Ctrl-C` copies it to the clipboard, `Ctrl-Shift-E` exports the
   image sequence to a movie file.
+
+The windows opened from the main window also have its *Run*, *View*,
+*Tutorials*, and *About* menus and thus the keyboard shortcuts of the
+entries in those menus work there, too.
 
 With the *Combined Main Window* layout the sub-windows are panels
 docked into the main window, and a shortcut a panel shares with the

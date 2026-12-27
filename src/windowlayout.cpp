@@ -19,9 +19,12 @@
 #include <QDockWidget>
 #include <QEvent>
 #include <QHBoxLayout>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLayout>
 #include <QMainWindow>
+#include <QMenu>
+#include <QMenuBar>
 #include <QPointer>
 #include <QResizeEvent>
 #include <QSettings>
@@ -409,6 +412,7 @@ void WindowLayout::addAuxiliaryView(QWidget *view, ViewSlot group, const QString
     // rather than left to each maker to remember.
     view->setAttribute(Qt::WA_DeleteOnClose);
     if (layoutmode != LayoutMode::Docked || !mainwindow) {
+        deferShortcutsToMenus(view);
         view->show();
         return;
     }
@@ -478,13 +482,6 @@ void WindowLayout::saveState() const
     if (vsplit > 0.0) settings.setValue(Keys::DOCKSPLITV, vsplit);
 }
 
-// A dock panel lives inside the main window, so a sequence it binds is in scope
-// at the same time as the main window's own binding for it and Qt fires neither.
-// Leave those to the menu: the panel's menu entry still works, only its
-// accelerator goes.  This is decided here, when a widget actually becomes a
-// panel, rather than when it is built -- a view that stays a window of its own
-// (the file viewers, the find dialog, the standalone viewer modes) has no
-// ambiguity and keeps everything.
 // A dock area sizes its panel, so the view has to be able to follow it down.
 // Its own minimum, and the one its layout derives from all of its controls,
 // would otherwise be a floor on the whole dock area -- for the charts view wide
@@ -496,19 +493,42 @@ void WindowLayout::prepareDockedView(QWidget *view)
     view->installEventFilter(this);
     view->setMinimumSize(0, 0);
     if (auto *l = view->layout()) l->setSizeConstraint(QLayout::SetNoConstraint);
-    deferShortcutsToMainWindow(view);
+    deferShortcutsToMenus(view);
     // clicking a label or a plot would otherwise not move the keyboard focus,
     // and the main window's menu bar follows the focus
     view->setFocusPolicy(Qt::ClickFocus);
 }
 
-void WindowLayout::deferShortcutsToMainWindow(QWidget *view)
+// A sequence that a view binds is ambiguous when a menu in the same window binds
+// it as well, and Qt then fires neither.  Leave those to the menu: the view's own
+// menu entry still works, only its accelerator goes.  For a dock panel these are
+// all menus of the main window.  A window of its own has only the application-wide
+// ones in its menu bar, and keeps e.g. its own Ctrl+S.  This is decided here, when
+// a view is handed over, rather than when it is built: without a main window (the
+// standalone viewer modes) there is no ambiguity and the view keeps everything.
+void WindowLayout::deferShortcutsToMenus(QWidget *view)
 {
     if (!view) return;
+
+    QList<QKeySequence> menukeys;
+    if (const auto *bar = view->findChild<QMenuBar *>()) {
+        for (const auto *entry : bar->actions()) {
+            const auto *menu = entry->menu();
+            if (!menu || (menu->objectName() == Cfg::VIEW_FILE_MENU)) continue;
+            for (const auto *action : menu->actions())
+                menukeys << action->shortcut();
+        }
+    }
+    auto taken = [&](const QKeySequence &keys) {
+        if (keys.isEmpty()) return false;
+        return (layoutmode == LayoutMode::Docked) ? isMainWindowShortcut(keys)
+                                                  : menukeys.contains(keys);
+    };
+
     for (auto *shortcut : view->findChildren<QShortcut *>())
-        if (isMainWindowShortcut(shortcut->key())) shortcut->setEnabled(false);
+        if (taken(shortcut->key())) shortcut->setEnabled(false);
     for (auto *action : view->findChildren<QAction *>())
-        if (isMainWindowShortcut(action->shortcut())) action->setShortcut(QKeySequence());
+        if (taken(action->shortcut())) action->setShortcut(QKeySequence());
 }
 
 void WindowLayout::place(ViewSlot slot, QWidget *view)
@@ -533,6 +553,8 @@ void WindowLayout::place(ViewSlot slot, QWidget *view)
         // a newly built view brings its own size hint into the dock area, which
         // would otherwise take the split with it
         scheduleSplit();
+    } else {
+        deferShortcutsToMenus(view);
     }
 }
 
@@ -633,7 +655,9 @@ QList<QDockWidget *> WindowLayout::orderedPanels() const
     for (auto area : {Qt::RightDockWidgetArea, Qt::BottomDockWidgetArea, Qt::LeftDockWidgetArea,
                       Qt::TopDockWidgetArea})
         for (auto *d : all)
-            if (d->isVisible() && d->widget() && (mainwindow->dockWidgetArea(d) == area))
+            // Qt parks a panel behind a tab outside of the window, but does not hide it
+            if (d->isVisible() && !d->visibleRegion().isEmpty() && d->widget() &&
+                (mainwindow->dockWidgetArea(d) == area))
                 panels << d;
     return panels;
 }
@@ -662,7 +686,6 @@ void WindowLayout::focusNextPane(bool forward)
         return;
     }
     auto *d = panels[next - 1];
-    d->raise(); // it shares a tab group, so being shown is not being in front
     // the focus belongs on the view, not on the dock, which takes none itself
     if (auto *w = d->widget()) w->setFocus(Qt::OtherFocusReason);
 }

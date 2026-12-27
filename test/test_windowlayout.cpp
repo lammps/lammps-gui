@@ -16,15 +16,20 @@
 
 #include <gtest/gtest.h>
 
+#include <QAction>
 #include <QApplication>
 #include <QDockWidget>
 #include <QEvent>
 #include <QFont>
 #include <QMainWindow>
+#include <QMenu>
+#include <QMenuBar>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QSettings>
+#include <QShortcut>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QTextDocument>
 #include <QWidget>
 
@@ -341,6 +346,96 @@ TEST_F(WindowLayoutTest, DockedViewKeepsItsMonoDocumentFont)
     // without the override the font is lost -- and if this ever starts to
     // fail, Qt no longer clobbers the document font and the guard is moot
     EXPECT_NE(bare->document()->defaultFont(), monoFontFromSettings());
+}
+
+// A view with a window of its own has the application-wide menus in its menu bar.
+// A sequence that both one of them and the view itself bind is ambiguous, and Qt
+// then fires neither: "Stop Run" did nothing in the output windows.
+TEST_F(WindowLayoutTest, WindowedViewLeavesShortcutsToTheSharedMenus)
+{
+    QMainWindow window;
+    WindowLayout layout(&window, LayoutMode::Windows);
+
+    QMenu run("Run", &window);
+    int stopped = 0;
+    auto *stop  = run.addAction("Stop");
+    stop->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Slash));
+    QObject::connect(stop, &QAction::triggered, &window, [&]() {
+        ++stopped;
+    });
+
+    for (const bool transient : {false, true}) {
+        auto *view = new QPlainTextEdit;
+        auto *bar  = new QMenuBar(view);
+        auto *file = new QMenu("File", bar);
+        file->setObjectName(Cfg::VIEW_FILE_MENU);
+        auto *save = file->addAction("Save");
+        scopeShortcut(view, save, QKeySequence(Qt::CTRL | Qt::Key_S));
+        auto *halt = file->addAction("Stop");
+        scopeShortcut(view, halt, QKeySequence(Qt::CTRL | Qt::Key_Slash));
+        auto *shortcut = addShortcut(view, QKeySequence(Qt::CTRL | Qt::Key_Slash), view, []() {
+        });
+        ASSERT_TRUE(installViewMenuBar(bar, file, {&run}));
+
+        if (transient)
+            layout.addAuxiliaryView(view, ViewSlot::Log, "view");
+        else
+            layout.place(ViewSlot::Log, view);
+
+        EXPECT_FALSE(shortcut->isEnabled());
+        EXPECT_TRUE(halt->shortcut().isEmpty());
+        // only what is ambiguous is given up, and the shared menus keep theirs
+        EXPECT_EQ(save->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_S));
+        EXPECT_EQ(stop->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_Slash));
+
+        // the key does what the menu says
+        view->show();
+        view->activateWindow();
+        view->setFocus();
+        QApplication::processEvents();
+        QTest::keyClick(view, Qt::Key_Slash, Qt::ControlModifier);
+        EXPECT_EQ(stopped, transient ? 2 : 1);
+        delete view;
+    }
+}
+
+// Walking the panels visits what is on screen; a panel behind a tab is raised with
+// the key that opens it.
+TEST_F(WindowLayoutTest, WalkingThePanelsSkipsThoseBehindATab)
+{
+    QMainWindow window;
+    auto *editor = new QPlainTextEdit;
+    window.setCentralWidget(editor);
+    WindowLayout layout(&window, LayoutMode::Docked);
+    window.resize(1000, 800);
+    window.show();
+    window.activateWindow();
+
+    auto *chart = new QPlainTextEdit;
+    auto *image = new QPlainTextEdit;
+    auto *log   = new QPlainTextEdit;
+    layout.place(ViewSlot::Chart, chart);
+    layout.place(ViewSlot::Image, image);
+    layout.place(ViewSlot::Log, log);
+    layout.show(ViewSlot::Chart);
+    layout.show(ViewSlot::Image);
+    layout.show(ViewSlot::Log);
+    layout.raise(ViewSlot::Image);
+    editor->setFocus();
+    QApplication::processEvents();
+    ASSERT_EQ(QApplication::focusWidget(), editor);
+    ASSERT_TRUE(layout.isVisible(ViewSlot::Chart));
+
+    QList<QWidget *> visited;
+    for (int i = 0; i < 3; ++i) {
+        layout.focusNextPane(true);
+        QApplication::processEvents();
+        visited << QApplication::focusWidget();
+    }
+    EXPECT_EQ(visited, QList<QWidget *>({image, log, editor}));
+
+    layout.focusNextPane(false);
+    EXPECT_EQ(QApplication::focusWidget(), log);
 }
 
 // Local Variables:

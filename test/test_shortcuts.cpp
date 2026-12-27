@@ -19,6 +19,7 @@
 #include <QKeySequence>
 #include <QSettings>
 #include <QShortcut>
+#include <QTemporaryDir>
 #include <QWidget>
 
 // The output windows repeat several main window accelerators (Ctrl+S, Ctrl+Q,
@@ -37,12 +38,27 @@ protected:
             static char *argv[] = {(char *)"test_shortcuts"};
             app                 = new QApplication(argc, argv);
         }
+        // send the settings to a throw-away directory so that a test run
+        // cannot touch the real configuration
+        QCoreApplication::setOrganizationName("LAMMPS-GUI-Test");
+        QCoreApplication::setApplicationName("test_shortcuts");
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        settingsdir = new QTemporaryDir;
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsdir->path());
+    }
+
+    static void TearDownTestSuite()
+    {
+        delete settingsdir;
+        settingsdir = nullptr;
     }
 
     static QApplication *app;
+    static QTemporaryDir *settingsdir;
 };
 
-QApplication *ShortcutsTest::app = nullptr;
+QApplication *ShortcutsTest::app          = nullptr;
+QTemporaryDir *ShortcutsTest::settingsdir = nullptr;
 
 TEST_F(ShortcutsTest, AddShortcutIsScopedToTheWidget)
 {

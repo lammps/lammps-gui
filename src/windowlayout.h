@@ -258,9 +258,10 @@ private:
     /// the main window, and make it take a click focus.
     void prepareDockedView(QWidget *view);
 
-    /// Disable the shortcuts of a widget that just became a dock panel and
-    /// whose sequences the main window menus already bind.
-    void deferShortcutsToMainWindow(QWidget *view);
+    /// Disable the shortcuts of a view whose sequences are already bound by the
+    /// menus of its window: those of the main window for a dock panel, and the
+    /// application-wide menus in the view's own menu bar otherwise.
+    void deferShortcutsToMenus(QWidget *view);
 
     /// Give a panel that is alone in its area its title bar back, and take it
     /// away again once a tab names it (Qt draws no tab bar for a single dock).

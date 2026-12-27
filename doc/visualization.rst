@@ -557,7 +557,7 @@ Atoms/bonds settings
 This dialog offers more detailed customizations for atom and bond
 visualization that are not directly accessible from the main Image
 Viewer toolbar.  It is opened by pressing the "Atoms/Bonds" button in
-the settings panel or by using the `Alt-A` keyboard shortcut.
+the settings panel or by using the `Alt-B` keyboard shortcut.
 
 .. |atombond|  image:: JPG/lammps-gui-image-atom.png
                      :width: 62%
@@ -778,7 +778,7 @@ Region settings
 This dialog allows enabling and configuring the visualization of
 `regions <https://docs.lammps.org/region.html>`_ defined in the LAMMPS
 input script.  It is opened by pressing the "Regions" button in the
-settings panel or by using the `Alt-R` keyboard shortcut.  The dialog
+settings panel or by using the `Alt-N` keyboard shortcut.  The dialog
 only appears when at least one region is defined in the current
 simulation.
 
@@ -1103,8 +1103,8 @@ cursor on top of it and a descriptive tooltip will appear.
 The **toolbar** at the top of the Slide Show window provides the
 following controls, organized from left to right:
 
-- **Export to movie** (`Ctrl-E`): Export the active range of images (see
-  the **Start** and **Stop** controls below) to a movie file or `animated
+- **Export to movie** (`Ctrl-Shift-E`): Export the active range of images
+  (see the **Start** and **Stop** controls below) to a movie file or `animated
   GIF file <https://en.wikipedia.org/wiki/GIF#Animated_GIF>`_.  This requires
   that either the `FFmpeg program <https://ffmpeg.org/>`_ or the
   `ImageMagick software <https://imagemagick.org/>`_ is installed.

@@ -646,7 +646,7 @@ void SlideShow::createMenuBar()
     scopeShortcut(this,
                   addMenuAction(file, "&Export Movie...", ":/icons/export-movie.svg", this,
                                 &SlideShow::movie),
-                  QKeySequence(Qt::CTRL | Qt::Key_E));
+                  QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_E));
     file->addSeparator();
     scopeShortcut(this,
                   addMenuAction(file, "&Close", ":/icons/window-close.svg", this, &QWidget::close),

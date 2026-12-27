@@ -409,7 +409,7 @@ void LammpsGui::createRunMenu()
     addMenuAction(menu, ":/icons/image-viewer.svg", "Create &Image", "Ctrl+I",
                   &LammpsGui::renderImage);
     menu->addSeparator();
-    addMenuAction(menu, ":/icons/utilities-terminal.svg", "Open Comman&d Window", "Ctrl+Shift+X",
+    addMenuAction(menu, ":/icons/utilities-terminal.svg", "Open &Command Window", "Ctrl+Shift+X",
                   &LammpsGui::openCommandWindow);
     menu->addSeparator();
 
@@ -418,7 +418,7 @@ void LammpsGui::createRunMenu()
     ovito->setEnabled(hasExe("ovito"));
     ovito->setData("ovito");
 
-    auto *vmd = addMenuAction(menu, ":/icons/vmd.svg", "View in VM&D", "Ctrl+Shift+D",
+    auto *vmd = addMenuAction(menu, ":/icons/vmd.svg", "View in V&MD", "Ctrl+Shift+D",
                               &LammpsGui::startExe);
     vmd->setEnabled(hasExe("vmd"));
     vmd->setData("vmd");

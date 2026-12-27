@@ -16,7 +16,7 @@ FetchContent_MakeAvailable(googletest)
 include(GoogleTest)
 
 # Find Qt6 (Qt5 is no longer supported)
-find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.2 REQUIRED COMPONENTS Test Widgets)
 
 # check that the Xvfb runner and a supported screenshooter are present
 find_program(XVFB_RUNNER
@@ -112,7 +112,7 @@ add_executable(test_windowlayout
 
 set_target_properties(test_windowlayout PROPERTIES AUTOMOC ON)
 target_include_directories(test_windowlayout PRIVATE ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(test_windowlayout PRIVATE GTest::gtest_main Qt6::Widgets)
+target_link_libraries(test_windowlayout PRIVATE GTest::gtest_main Qt6::Widgets Qt6::Test)
 
 gtest_discover_tests(test_windowlayout)
 
