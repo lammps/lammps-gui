@@ -58,6 +58,14 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="3.1.5" timestamp="1798332332">
+      <description>
+        <p>Maintenance release</p>
+        <ul>
+          <li>Update false positives list for version 9.2.0 of the sphinx spellchecker</li>
+        </ul>
+      </description>
+    </release>
     <release version="3.1.4" timestamp="1794736457">
       <description>
         <p>Maintenance release</p>
