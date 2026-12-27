@@ -25,6 +25,19 @@
 #include <vector>
 
 /**
+ * @brief Convert a data field to a number
+ *
+ * Besides what QStringView::toDouble() reads this accepts the YAML spelling of
+ * the special values (".nan", ".inf", "-.inf") and a signed "nan", as printed
+ * by LAMMPS on some platforms.
+ *
+ * @param field  The field without surrounding whitespace
+ * @param value  Receives the number
+ * @return true if the field is a number
+ */
+bool fieldToNumber(QStringView field, double &value);
+
+/**
  * @brief Whitespace-separated numbers on a line
  *
  * Reads the fields without a regular expression and without a string per

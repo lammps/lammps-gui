@@ -35,6 +35,11 @@ TEST(Autocorrelation, ConstantSeriesIsEmpty)
     EXPECT_TRUE(autocorrelation({5.0, 5.0, 5.0, 5.0}, 2).empty());
 }
 
+TEST(Autocorrelation, MissingValueIsEmpty)
+{
+    EXPECT_TRUE(autocorrelation({1.0, std::nan(""), 2.0, 5.0}, 2).empty());
+}
+
 TEST(Autocorrelation, TooShortIsEmpty)
 {
     EXPECT_TRUE(autocorrelation({}, 5).empty());

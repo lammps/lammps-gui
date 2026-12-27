@@ -191,6 +191,18 @@ CustomCurve evalCustomCurve(const QString &expression, double xmin, double xmax,
                             const QString &variable = QStringLiteral("x"));
 
 /**
+ * @brief Value of a sampled curve at a given position
+ *
+ * Interpolates linearly between the two points next to @p x.  Nothing is
+ * known about the curve outside of the range of its points.
+ *
+ * @param points Points of the curve in increasing x
+ * @param x      Position to look up
+ * @return The interpolated value, or NaN outside of the range of the points
+ */
+double curveValueAt(const QList<QPointF> &points, double x);
+
+/**
  * @brief Nonlinear least-squares fit of a custom expression to (x, y) data
  *
  * Fits @p expression -- a function of the independent variable @p variable and

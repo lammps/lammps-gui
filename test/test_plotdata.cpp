@@ -10,6 +10,9 @@
 #include <QString>
 #include <QTemporaryFile>
 
+#include <cmath>
+#include <limits>
+
 namespace {
 
 int colIndex(const PlotData &d, const QString &name)
@@ -311,6 +314,52 @@ TEST(PlotDataExport, YamlQuotesNamesWithFlowChars)
     const PlotData back = parsePlotYaml(writePlotYaml(d));
     ASSERT_EQ(back.columnCount(), 2);
     EXPECT_EQ(back.columnName(1), "c_rdf[1]");
+}
+
+// a fit curve has no value outside of its range, which must survive all formats
+TEST(PlotDataExport, SpecialValues)
+{
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    PlotData d;
+    d.setColumnNames({"x", "fit"});
+    d.appendRow({0.0, nan});
+    d.appendRow({1.0, 2.5});
+    d.appendRow({2.0, inf});
+    d.appendRow({3.0, -inf});
+
+    const QString yaml = writePlotYaml(d);
+    EXPECT_TRUE(yaml.contains("[0, .nan]")) << yaml.toStdString();
+    EXPECT_TRUE(yaml.contains("[2, .inf]")) << yaml.toStdString();
+    EXPECT_TRUE(yaml.contains("[3, -.inf]")) << yaml.toStdString();
+
+    const PlotData tables[] = {parsePlotYaml(yaml), parsePlotCsv(writePlotCsv(d)),
+                               parsePlotWhitespace(writePlotDat(d, "test"))};
+    for (const auto &back : tables) {
+        ASSERT_EQ(back.columnCount(), 2);
+        ASSERT_EQ(back.rowCount(), 4);
+        EXPECT_EQ(back.columnName(1), "fit");
+        EXPECT_TRUE(std::isnan(back.column(1)[0]));
+        EXPECT_DOUBLE_EQ(back.column(1)[1], 2.5);
+        EXPECT_DOUBLE_EQ(back.column(1)[2], inf);
+        EXPECT_DOUBLE_EQ(back.column(1)[3], -inf);
+    }
+}
+
+// LAMMPS prints the sign of a "nan", which QString::toDouble() does not read
+TEST(PlotDataYaml, SignedNan)
+{
+    const PlotData rows =
+        parsePlotYaml("keywords: ['Step', 'Temp']\ndata:\n  - [0, -nan]\n  - [1, 2]\n");
+    ASSERT_EQ(rows.rowCount(), 2);
+    EXPECT_TRUE(std::isnan(rows.column(1)[0]));
+
+    const PlotData maps = parsePlotYaml("- {x: 0, y: .NaN}\n- {x: 1, y: 2}\n");
+    ASSERT_EQ(maps.rowCount(), 2);
+    EXPECT_TRUE(std::isnan(maps.column(1)[0]));
+
+    // names are not numbers
+    EXPECT_EQ(parsePlotCsv("nano,info\n1,2\n").columnName(0), "nano");
 }
 
 } // namespace

@@ -702,6 +702,7 @@ ImageViewer::ImageViewer(const QString &fileName, LammpsWrapper *_lammps, Lammps
 ImageViewer::~ImageViewer()
 {
     shutdown = true;
+    disconnectInputFields(this);
 
     // clear dynamically allocated storage
 

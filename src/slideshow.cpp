@@ -363,6 +363,11 @@ SlideShow::SlideShow(const QString &fileName, LammpsGui *_lammpsgui, QWidget *pa
     applyWindowFlags(this);
 }
 
+SlideShow::~SlideShow()
+{
+    disconnectInputFields(this);
+}
+
 void SlideShow::addImage(const QString &filename, const QString &label)
 {
     if (imagefiles.contains(filename)) return;

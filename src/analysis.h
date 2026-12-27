@@ -29,7 +29,7 @@ constexpr double MY_PI_CONST = 3.14159265358979323846;
  *               clamped to y.size()-1
  * @return ACF values for lags 0..maxlag (length maxlag+1), normalized so that
  *         the lag-0 value is 1; an empty vector if the input has fewer than
- *         two samples or zero variance (a constant series)
+ *         two samples, zero variance (a constant series), or a NaN value
  *
  * Uses the standard biased estimator
  * @f$ \mathrm{ACF}(k) = \frac{\sum_{i=0}^{N-1-k}(y_i-\bar y)(y_{i+k}-\bar y)}

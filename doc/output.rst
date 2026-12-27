@@ -180,8 +180,12 @@ shown, and any series added from a second file (``-added``).  A flat table
 has a single x column, so everything in it is written against the x values
 of the data: a fit curve, which is sampled on a dense grid of its own, is
 written as the fitted function evaluated at each data point -- which is
-also what makes it directly comparable to the values beside it.  A series
-that carries x values of its own that do not match, as an added file
+also what makes it directly comparable to the values beside it.  The
+points outside of the *Fit x-range* have no such value and ``nan``
+(``.nan`` in YAML files) is written for them.  When such a file is
+plotted, these points are skipped.  The x column is named ``Step`` for the
+output of a run; for a plotted data file it has the name in the *X-Axis*
+field.  A series that carries x values of its own that do not match, as an added file
 generally does, is left out rather than resampled.
 
 Thermo output data from successive run commands in the input script is
@@ -804,8 +808,10 @@ defined whatever else is on the system, and a line that uses it works the
 same way on every machine.  Both names do the same thing -- the work
 itself is in a function called ``__lgui_show``, ``__lgui_edit`` or
 ``__lgui_plot``, which is what the names lead to and what turns up in a
-listing of what the shell has defined.  None of this is available with
-``cmd.exe``, which has no way to define them.
+listing of what the shell has defined.  With PowerShell the commands
+expand wildcards themselves, since PowerShell leaves that to the command.
+None of this is available with ``cmd.exe``, which has no way to define
+them.
 
 The shell is the one selected in the *Preferences* dialog (*Command
 window shell*, offering the shells installed on the machine).  Until one
@@ -846,7 +852,8 @@ which restores the multi-column, classified listing a terminal would
 have produced.  Rows can be added, changed or removed, *Restore
 Defaults* puts the two back, and a change applies to the shell that is
 already running as well as to later ones.  Aliases are not available
-with ``cmd.exe``, which has no equivalent.
+with ``cmd.exe``, which has no equivalent, and with PowerShell, where an
+alias cannot include arguments.
 
 A command runs in the foreground and holds the shell until it finishes,
 exactly as it would in a terminal.  Append ``&`` to start a program --

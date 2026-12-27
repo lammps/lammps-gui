@@ -17,7 +17,6 @@
 
 #include <QEvent>
 #include <QFile>
-#include <QFileInfo>
 #include <QFont>
 #include <QIcon>
 #include <QKeySequence>
@@ -40,43 +39,25 @@ FileViewer::FileViewer(const QString &_filename, LammpsGui *_lammpsgui, const QS
 
     // open and read file. Set editor to read-only.
     QFile file(fileName);
-    QFileInfo finfo(file);
     QString content;
-    QProcess decomp;
-    QStringList args = {"-cdf", fileName};
-
-    // lookup table mapping file extensions to decompression programs and extra args
-    struct CompressionFormat {
-        const char *extension;
-        const char *program;
-        const char *extraArg; // nullptr if none
-    };
-    static constexpr CompressionFormat compressionFormats[] = {
-        {"gz", "gzip", nullptr}, {"bz2", "bzip2", nullptr},       {"zst", "zstd", nullptr},
-        {"xz", "xz", nullptr},   {"lzma", "xz", "--format=lzma"}, {"lz4", "lz4", nullptr},
-    };
-
-    // match suffix with decompression program
-    QString command;
-    bool compressed = false;
-    for (const auto &fmt : compressionFormats) {
-        if (finfo.suffix() == fmt.extension) {
-            command    = fmt.program;
-            compressed = true;
-            if (fmt.extraArg) args.insert(1, fmt.extraArg);
-            break;
-        }
-    }
 
     // read compressed file from pipe
-    if (compressed) {
+    QStringList args = decompressCommand(fileName);
+    if (!args.isEmpty()) {
+        const QString command = args.takeFirst();
+        QProcess decomp;
         decomp.start(command, args, QIODevice::ReadOnly);
         if (decomp.waitForStarted()) {
             while (decomp.waitForReadyRead())
                 content += decomp.readAll();
+            decomp.waitForFinished();
+            if ((decomp.exitStatus() != QProcess::NormalExit) || (decomp.exitCode() != 0))
+                content.prepend(
+                    QString("\nCould not decompress file %1:\n%2\n")
+                        .arg(fileName, QString::fromLocal8Bit(decomp.readAllStandardError())));
         } else {
-            content = "\nCould not open compressed file %1 with decompression program %2\n";
-            content = content.arg(fileName).arg(command);
+            content = QString("\nCould not open compressed file %1 with decompression program %2\n")
+                          .arg(fileName, command);
         }
         decomp.close();
     } else if (file.open(QIODevice::Text | QIODevice::ReadOnly)) {

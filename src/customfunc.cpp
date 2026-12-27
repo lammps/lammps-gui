@@ -208,6 +208,30 @@ CustomCurve evalCustomCurve(const QString &expression, double xmin, double xmax,
     return result;
 }
 
+double curveValueAt(const QList<QPointF> &points, double x)
+{
+    if (points.isEmpty()) return std::numeric_limits<double>::quiet_NaN();
+
+    // the ends of the range are often computed, and then differ from the data by rounding
+    const double xmin = points.first().x();
+    const double xmax = points.last().x();
+    const double eps  = 1.0e-9 * (xmax - xmin);
+    if (!(x >= xmin - eps) || !(x <= xmax + eps)) return std::numeric_limits<double>::quiet_NaN();
+    if (x <= xmin) return points.first().y();
+    if (x >= xmax) return points.last().y();
+
+    // the first point at or past x; the interval before it brackets x
+    const auto hi =
+        std::lower_bound(points.cbegin(), points.cend(), x, [](const QPointF &p, double v) {
+            return p.x() < v;
+        });
+    const QPointF &b = *hi;
+    const QPointF &a = *(hi - 1);
+    const double dx  = b.x() - a.x();
+    if (dx <= 0.0) return a.y(); // coincident samples: nothing to interpolate
+    return a.y() + (b.y() - a.y()) * (x - a.x()) / dx;
+}
+
 CustomFit fitCustomCurve(const QString &expression, const QList<FitParam> &initialParams,
                          const std::vector<double> &xdata, const std::vector<double> &ydata,
                          double xmin, double xmax, int nsamples, const QString &variable,

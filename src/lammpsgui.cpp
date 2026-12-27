@@ -1287,8 +1287,11 @@ void LammpsGui::viewFile(const QString &fileName)
     }
 
     // unlike an image or a movie, which have a viewer of their own to be sent
-    // to, a binary file has nowhere else to go -- so this is the user's call
-    if (looksLikeBinaryFile(fileName) && !confirmUnexpectedFile(this, fileName, "text")) return;
+    // to, a binary file has nowhere else to go -- so this is the user's call.
+    // The text viewer decompresses compressed files by itself.
+    if (decompressCommand(fileName).isEmpty() && looksLikeBinaryFile(fileName) &&
+        !confirmUnexpectedFile(this, fileName, "text"))
+        return;
 
     QFile file(fileName);
     if (!file.open(QIODevice::ReadOnly | QFile::Text)) {
@@ -2037,8 +2040,16 @@ void LammpsGui::runDone()
         if (ptr) nline = *static_cast<int *>(ptr);
     }
 
+    // the last image may have been written after the last update
+    if (valid && !aborted && !dryRunActive) updateSlideShow();
+
     if (success) {
-        status->setText(dryRunActive ? "Input check passed." : Cfg::STATUS_READY);
+        if (dryRunActive)
+            status->setText("Input check passed.");
+        else if (lintWarnings > 0)
+            status->setText(QString("Ready. Input check: %1 warning(s)").arg(lintWarnings));
+        else
+            status->setText(Cfg::STATUS_READY);
         cpuuse->setText(Cfg::STATUS_ZERO_CPU);
         if (dryRunActive && !aborted)
             information(this, "LAMMPS-GUI - Dry Run",
@@ -2224,11 +2235,9 @@ bool LammpsGui::confirmLintIssues()
         checker.check(textEdit->toPlainText(), presetVariableNames(), QDir::currentPath());
     if (issues.isEmpty()) return true;
 
-    // warnings never block a run; note them in the status bar
+    // warnings never block a run; runDone() notes them in the status bar
     if (SyntaxChecker::countErrors(issues) == 0) {
-        status->setText(QString("Ready. The input check found %1 warning(s) - "
-                                "see Run > Check Input")
-                            .arg(issues.size()));
+        lintWarnings = issues.size();
         return true;
     }
 
@@ -2316,6 +2325,7 @@ void LammpsGui::doRun(bool use_buffer, bool dryrun)
     QSettings settings;
     // pre-run input check: only error findings gate the run; a dry run
     // needs no gate since it is itself the check
+    lintWarnings = 0;
     if (!dryrun && settings.value(Keys::LINTCHECK, true).toBool() && !confirmLintIssues()) return;
     // read once here rather than on every poll of the run's output
     showSlides = settings.value(Keys::VIEWSLIDE, true).toBool();

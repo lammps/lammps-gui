@@ -33,7 +33,7 @@ std::vector<double> autocorrelation(const std::vector<double> &y, int maxlag)
         const double d = v - mean;
         denom += d * d;
     }
-    if (denom <= 0.0) return {};
+    if (!(denom > 0.0)) return {}; // also when a value is "nan"
 
     std::vector<double> acf(maxlag + 1, 0.0);
     for (int k = 0; k <= maxlag; ++k) {

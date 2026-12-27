@@ -181,7 +181,8 @@ decompression based on the file name suffix in a `similar fashion as
 available with LAMMPS
 <https://docs.lammps.org/Build_settings.html#read-or-write-compressed-files>`_.
 If the necessary decompression program is missing or the file cannot be
-decompressed, the viewer window will contain a corresponding message.
+decompressed, the viewer window will contain a corresponding message,
+followed by the part of the file that could be decompressed, if any.
 
 .. _inspect_restart:
 

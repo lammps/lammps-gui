@@ -13,6 +13,7 @@
 #include "constants.h"
 
 #include <QAbstractButton>
+#include <QAbstractSpinBox>
 #include <QBrush>
 #include <QColor>
 #include <QCoreApplication>
@@ -25,9 +26,11 @@
 #include <QFont>
 #include <QFontInfo>
 #include <QGuiApplication>
+#include <QHash>
 #include <QIcon>
 #include <QImage>
 #include <QImageReader>
+#include <QLineEdit>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPalette>
@@ -425,6 +428,20 @@ bool looksLikeBinaryFile(const QString &filename)
     if (!f.open(QIODevice::ReadOnly)) return false;
     const QByteArray chunk = f.read(8192);
     return chunk.contains('\0');
+}
+
+QStringList decompressCommand(const QString &filename)
+{
+    static const QHash<QString, QStringList> programs = {{"gz", {"gzip"}},
+                                                         {"bz2", {"bzip2"}},
+                                                         {"zst", {"zstd"}},
+                                                         {"xz", {"xz"}},
+                                                         {"lzma", {"xz", "--format=lzma"}},
+                                                         {"lz4", {"lz4"}}};
+
+    QStringList command = programs.value(QFileInfo(filename).suffix());
+    if (!command.isEmpty()) command << "-cdf" << filename;
+    return command;
 }
 
 // known image extensions, including formats Qt cannot read natively but
@@ -841,6 +858,14 @@ QSize toolButtonSize(const QAbstractButton *sample)
 {
     const int side = sample->minimumSizeHint().height() + Cfg::TOOLBAR_BUTTON_MARGIN;
     return {side, side};
+}
+
+void disconnectInputFields(QWidget *window)
+{
+    for (auto *field : window->findChildren<QLineEdit *>())
+        field->disconnect(window);
+    for (auto *field : window->findChildren<QAbstractSpinBox *>())
+        field->disconnect(window);
 }
 
 void styleToolButtons(const QSize &size, std::initializer_list<QAbstractButton *> buttons)

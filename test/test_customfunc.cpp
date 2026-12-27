@@ -24,6 +24,26 @@ TEST(CustomFunc, Polynomial)
     EXPECT_DOUBLE_EQ(c.points[2].y(), 9.0); // 2*4+1
 }
 
+// a sampled curve is interpolated, and has no value outside of its range
+TEST(CustomFunc, CurveValueAt)
+{
+    const QList<QPointF> curve = {{1.0, 10.0}, {2.0, 20.0}, {4.0, 0.0}};
+    EXPECT_DOUBLE_EQ(curveValueAt(curve, 1.0), 10.0);
+    EXPECT_DOUBLE_EQ(curveValueAt(curve, 1.5), 15.0);
+    EXPECT_DOUBLE_EQ(curveValueAt(curve, 2.0), 20.0);
+    EXPECT_DOUBLE_EQ(curveValueAt(curve, 3.0), 10.0);
+    EXPECT_DOUBLE_EQ(curveValueAt(curve, 4.0), 0.0);
+
+    EXPECT_TRUE(std::isnan(curveValueAt(curve, 0.9)));
+    EXPECT_TRUE(std::isnan(curveValueAt(curve, 4.1)));
+    EXPECT_TRUE(std::isnan(curveValueAt(curve, std::nan(""))));
+    EXPECT_TRUE(std::isnan(curveValueAt({}, 1.0)));
+
+    // the ends of the range may differ from the data by rounding
+    EXPECT_DOUBLE_EQ(curveValueAt(curve, 1.0 - 1.0e-12), 10.0);
+    EXPECT_DOUBLE_EQ(curveValueAt(curve, 4.0 + 1.0e-12), 0.0);
+}
+
 // transcendental functions are recognized
 TEST(CustomFunc, Trig)
 {

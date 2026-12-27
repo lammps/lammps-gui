@@ -89,6 +89,17 @@ public:
                          QWidget *parent = nullptr);
 
     /**
+     * @brief Destructor
+     */
+    ~ChartWindow() override;
+
+    ChartWindow()                               = delete;
+    ChartWindow(const ChartWindow &)            = delete;
+    ChartWindow(ChartWindow &&)                 = delete;
+    ChartWindow &operator=(const ChartWindow &) = delete;
+    ChartWindow &operator=(ChartWindow &&)      = delete;
+
+    /**
      * @brief Get the number of charts currently displayed
      * @return Number of charts
      */
@@ -231,8 +242,9 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
-    /// Collect the displayed charts into a PlotData (column 0 "Step", then one
-    /// column per chart) for the data exporters.
+    /// Collect the displayed charts into a PlotData for the data exporters:
+    /// the x values ("Step", or the x-axis label of a standalone window) and
+    /// then the columns of each chart.
     PlotData chartsToPlotData() const;
 
     /// Return the single chart view (bound to the currently selected column),

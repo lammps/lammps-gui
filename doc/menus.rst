@@ -96,7 +96,8 @@ defaults to *No*, since the usual reason to see the question is a name
 that was mistyped or a file that was picked by mistake.  Answering *Yes*
 opens it regardless, which is occasionally what is wanted: an input file
 with a stray null byte in it can still be edited.  A file that looks
-right is never asked about.  The same check applies to the ``edit``,
+right is never asked about, and neither is a compressed file that is
+opened in the text viewer, which can decompress it.  The same check applies to the ``edit``,
 ``open`` and ``plot`` commands of the :ref:`command window
 <commandwindow>`.
 
@@ -213,8 +214,8 @@ no problems are found, a corresponding message is shown; otherwise the
 cursor moves to the first finding.  The same check runs automatically
 before every run (this can be disabled in the *Editor Settings* of the
 *Preferences* dialog); in that case only error-level findings trigger a
-dialog asking whether to run anyway, while warnings are only noted in
-the status bar.  The checker is designed to avoid false alarms: any
+dialog asking whether to run anyway, while the number of warnings is
+only noted in the status bar after the run.  The checker is designed to avoid false alarms: any
 word containing a ``$`` substitution is exempt from checking, and
 script features that make static analysis unreliable (include files,
 jump loops, if/then commands, python scripting, shell commands, restart

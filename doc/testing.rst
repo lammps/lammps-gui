@@ -233,6 +233,12 @@ the application.
   - Reporting a file that cannot be opened
   - Reporting an incomplete write, using ``/dev/full`` where available
 
+**Compressed Files (decompressCommand)**
+  Tests for selecting the decompression program from the file name suffix
+
+**Input Fields (disconnectInputFields)**
+  Tests that the slots of a window are no longer called when it is deleted
+
 **Theme Detection (isLightTheme)**
   Tests for the isLightTheme function that determines if the current
   Qt theme is light or dark:
@@ -543,6 +549,7 @@ cover:
   for unequal columns and malformed input
 - Dispatch by file extension and content-based YAML detection in log files
 - CSV, ``.dat``, and YAML export round-trips, including YAML quoting rules
+  and the special values ``nan`` and ``inf``
 
 test_plotblockdata.cpp
 ----------------------
@@ -669,6 +676,7 @@ Tests for the custom-function evaluation and fitting layer
 - Evaluating user expressions (polynomials, trigonometric functions,
   constants, custom variables) over a sample range
 - Skipping non-finite points and clamping the sample count
+- Interpolating a sampled curve, which has no value outside of its range
 - Error handling for empty expressions, syntax errors, and undefined
   variables
 - Column references written as ``{name}``: substitution with generated

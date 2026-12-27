@@ -58,7 +58,7 @@ public:
     /**
      * @brief Destructor
      */
-    ~SlideShow() override = default;
+    ~SlideShow() override;
 
     SlideShow()                             = delete;
     SlideShow(const SlideShow &)            = delete;

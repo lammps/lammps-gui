@@ -723,6 +723,7 @@ private:
 
     LammpsSyntax syntax;          ///< Syntax registry for highlighting and input checking
     bool dryRunActive = false;    ///< current run is an input check dry run
+    int lintWarnings  = 0;        ///< warnings of the input check before the current run
     Highlighter *highlighter;     ///< Syntax highlighter for LAMMPS input
     StdCapture *capturer;         ///< Captures the stdout output of LAMMPS
     QLabel *status;               ///< Status bar label for general status

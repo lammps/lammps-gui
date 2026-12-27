@@ -24,12 +24,15 @@
 #include <QImage>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QSpinBox>
 #include <QString>
 #include <QTemporaryDir>
 #include <QTextDocument>
 #include <QTimer>
+#include <QWidget>
 
 #include <cstdio>
+#include <memory>
 #include <string>
 
 // Fixture for tests that need Qt application
@@ -938,4 +941,44 @@ TEST(WriteTextFile, ReportsWriteFailure)
     if (!QFile::exists("/dev/full")) GTEST_SKIP() << "/dev/full is not available";
     EXPECT_TRUE(writeTextFile("/dev/full", "text").contains("incomplete"));
     EXPECT_TRUE(writeTextFile("/dev/full", QString("x").repeated(100000)).contains("incomplete"));
+}
+
+TEST(DecompressCommand, SelectsProgramBySuffix)
+{
+    EXPECT_EQ(decompressCommand("dir/dump.melt.gz"),
+              QStringList({"gzip", "-cdf", "dir/dump.melt.gz"}));
+    EXPECT_EQ(decompressCommand("log.lzma"),
+              QStringList({"xz", "--format=lzma", "-cdf", "log.lzma"}));
+    for (const auto *name : {"log.bz2", "log.zst", "log.xz", "log.lz4"})
+        EXPECT_FALSE(decompressCommand(name).isEmpty()) << name;
+    for (const auto *name : {"log.lammps", "data.gzip", "gz", "restart.bin", ""})
+        EXPECT_TRUE(decompressCommand(name).isEmpty()) << name;
+}
+
+// deleting a window must not report the end of editing to its slots
+TEST_F(HelpersTest, DisconnectInputFields)
+{
+    int count   = 0;
+    auto window = std::make_unique<QWidget>();
+    auto *line  = new QLineEdit(window.get());
+    auto *spin  = new QSpinBox(window.get());
+    QObject::connect(line, &QLineEdit::editingFinished, window.get(), [&count]() {
+        ++count;
+    });
+    QObject::connect(spin, &QAbstractSpinBox::editingFinished, window.get(), [&count]() {
+        ++count;
+    });
+    emit line->editingFinished();
+    emit spin->editingFinished();
+    EXPECT_EQ(count, 2);
+
+    disconnectInputFields(window.get());
+    emit line->editingFinished();
+    emit spin->editingFinished();
+    EXPECT_EQ(count, 2);
+
+    window->show();
+    line->setFocus();
+    window.reset();
+    EXPECT_EQ(count, 2);
 }

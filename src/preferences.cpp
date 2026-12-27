@@ -105,9 +105,26 @@ void Preferences::accept()
     const bool newlayout =
         radio && (radio->isChecked() != settings->value(Keys::DOCKED, false).toBool());
 
+#if defined(LAMMPS_GUI_USE_PLUGIN)
+    // the path can also be typed.  An empty one resets it, so that the library is
+    // searched for in the standard locations on the next start
+    auto *pathfield = tabWidget->findChild<QLineEdit *>("pluginedit");
+    const bool newpath =
+        pathfield && pathfield->isModified() &&
+        (pathfield->text().trimmed() != settings->value(Keys::PLUGIN_PATH, "").toString());
+    const QString newlib = newpath ? pathfield->text().trimmed() : QString();
+    if (newpath && !newlib.isEmpty() && !QFileInfo(newlib).isFile()) {
+        warning(this, "LAMMPS-GUI Warning",
+                "The LAMMPS shared library file \"" + newlib + "\" does not exist.");
+        return;
+    }
+#else
+    constexpr bool newpath = false;
+#endif
+
     // relaunching discards the editor buffer.  Ask before any setting is stored,
     // so that "Cancel" leads back to this dialog with nothing changed
-    if ((needRelaunch || newlayout) && !lammpsgui->prepareRelaunch()) return;
+    if ((needRelaunch || newlayout || newpath) && !lammpsgui->prepareRelaunch()) return;
 
     // store all data in settings class
     // and then confirm accepting
@@ -204,6 +221,15 @@ void Preferences::accept()
     box = tabWidget->findChild<QCheckBox *>("cite");
     if (box) settings->setValue(Keys::CITE, box->isChecked());
     if (newlayout) requestRelaunch("The window layout was changed.");
+#if defined(LAMMPS_GUI_USE_PLUGIN)
+    if (newpath) {
+        if (newlib.isEmpty())
+            settings->remove(Keys::PLUGIN_PATH);
+        else
+            settings->setValue(Keys::PLUGIN_PATH, QFileInfo(newlib).canonicalFilePath());
+        requestRelaunch("LAMMPS library plugin path was changed.");
+    }
+#endif
     if (radio) settings->setValue(Keys::DOCKED, radio->isChecked());
     box = tabWidget->findChild<QCheckBox *>("maximized");
     if (box) settings->setValue(Keys::MAXIMIZED, box->isChecked());
@@ -1029,16 +1055,16 @@ EditorTab::EditorTab(QSettings *_settings, QWidget *parent) : QWidget(parent), s
     auto *savval   = new QCheckBox;
     cmdval->setObjectName("cmdval");
     cmdval->setRange(Cfg::COMPLETION_CHARS_MIN, Cfg::COMPLETION_CHARS_MAX);
-    cmdval->setValue(settings->value(Keys::COMMAND, "16").toInt());
+    cmdval->setValue(settings->value(Keys::COMMAND, Cfg::REFORMAT_COMMAND_WIDTH).toInt());
     typeval->setObjectName("typeval");
     typeval->setRange(Cfg::COMPLETION_CHARS_MIN, Cfg::COMPLETION_CHARS_MAX);
-    typeval->setValue(settings->value(Keys::TYPE, "4").toInt());
+    typeval->setValue(settings->value(Keys::TYPE, Cfg::REFORMAT_TYPE_WIDTH).toInt());
     idval->setObjectName("idval");
     idval->setRange(Cfg::COMPLETION_CHARS_MIN, Cfg::COMPLETION_CHARS_MAX);
-    idval->setValue(settings->value(Keys::ID, "8").toInt());
+    idval->setValue(settings->value(Keys::ID, Cfg::REFORMAT_ID_WIDTH).toInt());
     nameval->setObjectName("nameval");
     nameval->setRange(Cfg::COMPLETION_CHARS_MIN, Cfg::COMPLETION_CHARS_MAX);
-    nameval->setValue(settings->value(Keys::NAME, "8").toInt());
+    nameval->setValue(settings->value(Keys::NAME, Cfg::REFORMAT_NAME_WIDTH).toInt());
     retval->setObjectName("retval");
     retval->setChecked(settings->value(Keys::RETURN, false).toBool());
     autoval->setObjectName("autoval");

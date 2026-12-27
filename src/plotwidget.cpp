@@ -22,6 +22,7 @@
 #include <QRectF>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -42,6 +43,12 @@ constexpr double LEGEND_GAP    = 6.0;  ///< gap between swatch and label text
 const QColor MAJOR_GRID(160, 160, 160);
 const QColor MINOR_GRID(208, 208, 208);
 const QColor FRAME_COLOR(80, 80, 80);
+
+// data may contain "nan" or "inf", for which there is no place in a chart
+bool isDrawable(const QPointF &p)
+{
+    return std::isfinite(p.x()) && std::isfinite(p.y());
+}
 
 // Ensure a strictly positive span so coordinate mapping never divides by zero.
 void ensureSpan(double &min, double &max)
@@ -379,6 +386,7 @@ void PlotWidget::doRender(QPainter &p, const QRectF &target) const
         for (int i = 0; i < s->points.size(); ++i) {
             const double eup = s->errHigh(i);
             const double edn = s->errLow(i);
+            if (!isDrawable(s->points[i]) || !isDrawable({edn, eup})) continue;
             if (!(eup > 0.0) && !(edn > 0.0)) continue;
             const double px = mapX(s->points[i].x());
             const double lo = mapY(s->points[i].y() - edn);
@@ -392,20 +400,27 @@ void PlotWidget::doRender(QPainter &p, const QRectF &target) const
     for (const PlotSeries *s : m_series) {
         if (!s || !s->visible || s->points.isEmpty()) continue;
         if (s->type == PlotSeriesType::Line) {
-            QPolygonF poly;
-            poly.reserve(s->points.size());
-            for (const QPointF &pt : s->points)
-                poly << QPointF(mapX(pt.x()), mapY(pt.y()));
             QPen pen(s->color, s->width, s->style, Qt::RoundCap, Qt::RoundJoin);
             p.setPen(pen);
             p.setBrush(Qt::NoBrush);
+            QPolygonF poly;
+            poly.reserve(s->points.size());
+            for (const QPointF &pt : s->points) {
+                if (isDrawable(pt)) {
+                    poly << QPointF(mapX(pt.x()), mapY(pt.y()));
+                } else {
+                    // leave a gap where there is no value
+                    p.drawPolyline(poly);
+                    poly.clear();
+                }
+            }
             p.drawPolyline(poly);
         } else {
             const double r = 0.5 * s->markerSize;
             p.setPen(Qt::NoPen);
             p.setBrush(s->color);
             for (const QPointF &pt : s->points)
-                p.drawEllipse(QPointF(mapX(pt.x()), mapY(pt.y())), r, r);
+                if (isDrawable(pt)) p.drawEllipse(QPointF(mapX(pt.x()), mapY(pt.y())), r, r);
         }
     }
 

@@ -190,10 +190,10 @@ QString CodeEditor::reformatLine(const QString &line)
     QString newtext;
     QSettings settings;
     settings.beginGroup(Keys::GROUP_REFORMAT);
-    int cmdsize  = settings.value(Keys::COMMAND, "16").toInt();
-    int typesize = settings.value(Keys::TYPE, "4").toInt();
-    int idsize   = settings.value(Keys::ID, "4").toInt();
-    int namesize = settings.value(Keys::NAME, "8").toInt();
+    int cmdsize  = settings.value(Keys::COMMAND, Cfg::REFORMAT_COMMAND_WIDTH).toInt();
+    int typesize = settings.value(Keys::TYPE, Cfg::REFORMAT_TYPE_WIDTH).toInt();
+    int idsize   = settings.value(Keys::ID, Cfg::REFORMAT_ID_WIDTH).toInt();
+    int namesize = settings.value(Keys::NAME, Cfg::REFORMAT_NAME_WIDTH).toInt();
     settings.endGroup();
 
     bool rebuildGroupComp     = false;

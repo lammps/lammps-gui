@@ -297,6 +297,16 @@ extern QString renameToBackup(const QString &file);
 [[nodiscard]] extern bool looksLikeBinaryFile(const QString &filename);
 
 /**
+ * @brief Command to write the decompressed contents of a file to the standard output
+ * @param filename Path to the file
+ * @return Name of the program followed by its arguments, or an empty list if
+ *         the file name does not have the suffix of a supported compression format
+ *
+ * The supported suffixes are @c gz, @c bz2, @c zst, @c xz, @c lzma, and @c lz4.
+ */
+[[nodiscard]] extern QStringList decompressCommand(const QString &filename);
+
+/**
  * @brief Re-exec the current LAMMPS-GUI process in place (e.g. to reload the plugin)
  *
  * Replaces the running process with a fresh launch of the same executable.
@@ -515,6 +525,19 @@ private:
  * be applied to an enabled widget at all.
  */
 [[nodiscard]] extern QPixmap grayscalePixmap(const QPixmap &src);
+
+/**
+ * @brief Disconnect the input fields of a window that is being destroyed
+ *
+ * An input field with the keyboard focus reports the end of editing when it is
+ * deleted.  This happens in the destructor of QWidget, when the members of the
+ * window that the connected slots use are already gone.  Call this from the
+ * destructor of a window with slots connected to QLineEdit::editingFinished()
+ * or QAbstractSpinBox::editingFinished().
+ *
+ * @param window Window with the input fields and the connected slots
+ */
+extern void disconnectInputFields(QWidget *window);
 
 /**
  * @brief Square size for a toolbar/status-bar button from a sample's size hint

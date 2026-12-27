@@ -340,9 +340,8 @@ PlotBlockData parseAveBlocksYaml(const QString &text, QString *error)
             for (const QString &t : toks) {
                 const QString tok = t.trimmed();
                 if (tok.isEmpty()) continue;
-                bool good      = false;
-                const double d = tok.toDouble(&good);
-                if (!good) {
+                double d = 0.0;
+                if (!fieldToNumber(tok, d)) {
                     ok = false;
                     break;
                 }

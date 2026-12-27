@@ -95,6 +95,15 @@ void smoothFlagsFromChoice(int choice, bool &doRaw, bool &doSmooth)
     }
 }
 
+// Widen a range to include the values from vlo to vhi.  Data may contain "nan"
+// or "inf", for which there is no place on an axis.
+void extendRange(double &lo, double &hi, double vlo, double vhi)
+{
+    if (!std::isfinite(vlo) || !std::isfinite(vhi)) return;
+    lo = qMin(lo, vlo);
+    hi = qMax(hi, vhi);
+}
+
 // Widen a (near) empty [lo, hi] range to a small symmetric/relative band so the
 // axis is never degenerate. Shared by the X and Y branches of getMinMax().
 void padEmptyRange(double &lo, double &hi)
@@ -152,27 +161,6 @@ void setColumnData(ChartColumn &col, const QList<QPointF> &points, const QList<d
 void setColumnSmoothFlags(ChartColumn &col, bool doRaw, bool doSmooth, int window, int order);
 void applyColumnStyleDefaults(ChartColumn &col);
 QList<QPointF> calc_sgsmooth(const QList<QPointF> &input, std::size_t window, int order);
-
-// Value at x of a curve given by its sampled points, by linear interpolation.
-// Used to write a fit curve -- which is sampled on a dense grid of its own over
-// the data range -- against the x values of the data it was fitted to.  The
-// points are in increasing x, as every curve the fits produce is, and x is
-// inside their range, as every data x is.
-double interpolateCurve(const QList<QPointF> &pts, double x)
-{
-    if (pts.isEmpty()) return 0.0;
-    if (x <= pts.first().x()) return pts.first().y();
-    if (x >= pts.last().x()) return pts.last().y();
-    // the first point at or past x; the interval before it brackets x
-    const auto hi = std::lower_bound(pts.cbegin(), pts.cend(), x, [](const QPointF &p, double v) {
-        return p.x() < v;
-    });
-    const QPointF &b = *hi;
-    const QPointF &a = *(hi - 1);
-    const double dx  = b.x() - a.x();
-    if (dx <= 0.0) return a.y(); // coincident samples: nothing to interpolate
-    return a.y() + (b.y() - a.y()) * (x - a.x()) / dx;
-}
 
 // Pick the error bars of one data column out of a PlotErrors and convert them
 // for a PlotSeries. Bars of the wrong length are dropped rather than padded, so
@@ -496,6 +484,11 @@ ChartWindow::ChartWindow(const QString &_filename, LammpsGui *_lammpsgui, QWidge
     if (!dockedLayout())
         resize(settings.value(Keys::CHARTX, Cfg::CHART_DEFAULT_WIDTH).toInt(),
                settings.value(Keys::CHARTY, Cfg::CHART_DEFAULT_HEIGHT).toInt());
+}
+
+ChartWindow::~ChartWindow()
+{
+    disconnectInputFields(this);
 }
 
 int ChartWindow::getStep() const
@@ -823,12 +816,9 @@ void ChartWindow::postProcess()
     }
 
     // pre-compute x range for fit-range spinbox initialization
-    double dataXmin = chart->getStep(0), dataXmax = chart->getStep(0);
-    for (int i = 1; i < npoints; ++i) {
-        const double x = chart->getStep(i);
-        if (x < dataXmin) dataXmin = x;
-        if (x > dataXmax) dataXmax = x;
-    }
+    double dataXmin = 1.0e100, dataXmax = -1.0e100;
+    for (int i = 0; i < npoints; ++i)
+        extendRange(dataXmin, dataXmax, chart->getStep(i), chart->getStep(i));
 
     QDialog dialog(this);
     dialog.setWindowTitle("Postprocess Chart Data");
@@ -1094,9 +1084,18 @@ void ChartWindow::postProcess()
     ys.reserve(npoints);
     es.reserve(npoints);
     for (int i = 0; i < npoints; ++i) {
+        // points without a value cannot be fitted; the autocorrelation counts
+        // the points and must not skip any
+        if ((which != AnaAcf) &&
+            (!std::isfinite(chart->getStep(i)) || !std::isfinite(chart->getData(i))))
+            continue;
         xs.push_back(chart->getStep(i));
         ys.push_back(chart->getData(i));
         es.push_back(chart->getError(i));
+    }
+    if ((which != AnaOverlay) && (xs.size() < 2)) {
+        warning(this, "Postprocess", "Not enough data points to analyze.");
+        return;
     }
 
     if (which == AnaOverlay) { // overlay a snapshot of another column of this window
@@ -1895,7 +1894,17 @@ PlotData ChartWindow::chartsToPlotData() const
     xs.reserve(nrow);
     for (int i = 0; i < nrow; ++i)
         xs.push_back(ref.at(i).x());
-    table.addColumn(QStringLiteral("Step"), xs);
+
+    // a column name has to survive whitespace-separated and comma-separated
+    // formats alike, and labels are free text (an expression, say)
+    auto exportName = [](QString name) {
+        static const QRegularExpression separators(QStringLiteral("[\\s,]+"));
+        return name.replace(separators, QStringLiteral("_"));
+    };
+
+    // plotted files may have anything on the x axis, a run always has the time step
+    const QString xname = chartXlabel ? exportName(chartXlabel->text().trimmed()) : QString();
+    table.addColumn(xname.isEmpty() ? QStringLiteral("Step") : xname, xs);
 
     // whether a series can be written against those x values as they stand
     auto sameGrid = [&xs, nrow](const PlotSeries *s) {
@@ -1910,12 +1919,6 @@ PlotData ChartWindow::chartsToPlotData() const
         for (int i = 0; i < nrow; ++i)
             v.push_back(s->at(i).y());
         return v;
-    };
-    // a column name has to survive whitespace-separated and comma-separated
-    // formats alike, and fit labels are free text (an expression, say)
-    auto exportName = [](QString name) {
-        static const QRegularExpression separators(QStringLiteral("[\\s,]+"));
-        return name.replace(separators, QStringLiteral("_"));
     };
 
     for (const auto &c : cols) {
@@ -1965,11 +1968,13 @@ PlotData ChartWindow::chartsToPlotData() const
         // A fit curve is sampled on a dense grid of its own over the table
         // range, so it is written as the fitted function evaluated at each table
         // x -- which is also what makes it comparable to the values beside it.
+        // There is no value where the curve is not drawn: outside of the range
+        // of x values selected for the fit.
         if (c->fit && c->fit->isVisible() && (c->fit->count() > 1)) {
             std::vector<double> fit;
             fit.reserve(nrow);
             for (int i = 0; i < nrow; ++i)
-                fit.push_back(interpolateCurve(c->fit->points, xs[static_cast<std::size_t>(i)]));
+                fit.push_back(curveValueAt(c->fit->points, xs[static_cast<std::size_t>(i)]));
             table.addColumn(exportName(c->fit->name.isEmpty() ? name + "-fit" : c->fit->name),
                             std::move(fit));
         }
@@ -2091,20 +2096,16 @@ QRectF columnMinMax(const ChartColumn &col)
     // if plotting the smoothed data, include its range too
     if (col.doSmooth && col.smooth) {
         for (auto &p : col.smooth->points) {
-            xmin = qMin(xmin, p.x());
-            xmax = qMax(xmax, p.x());
-            ymin = qMin(ymin, p.y());
-            ymax = qMax(ymax, p.y());
+            extendRange(xmin, xmax, p.x(), p.x());
+            extendRange(ymin, ymax, p.y(), p.y());
         }
     }
 
     // include any visible fit/overlay curve (EOS, polynomial, custom)
     if (col.fit && col.fit->isVisible() && !col.fit->points.isEmpty()) {
         for (auto &p : col.fit->points) {
-            xmin = qMin(xmin, p.x());
-            xmax = qMax(xmax, p.x());
-            ymin = qMin(ymin, p.y());
-            ymax = qMax(ymax, p.y());
+            extendRange(xmin, xmax, p.x(), p.x());
+            extendRange(ymin, ymax, p.y(), p.y());
         }
     }
 
@@ -2113,10 +2114,9 @@ QRectF columnMinMax(const ChartColumn &col)
         if (s && s->isVisible()) {
             for (int i = 0; i < s->points.size(); ++i) {
                 const QPointF &p = s->points[i];
-                xmin             = qMin(xmin, p.x());
-                xmax             = qMax(xmax, p.x());
-                ymin             = qMin(ymin, p.y() - s->errLow(i));
-                ymax             = qMax(ymax, p.y() + s->errHigh(i));
+                extendRange(xmin, xmax, p.x(), p.x());
+                extendRange(ymin, ymax, p.y(), p.y());
+                extendRange(ymin, ymax, p.y() - s->errLow(i), p.y() + s->errHigh(i));
             }
         }
     }
@@ -2278,10 +2278,8 @@ bool appendColumnPoint(ChartColumn &col, double x, double y)
     if (col.lastX >= x) return false;
     col.lastX = x;
     col.series->append(x, y);
-    col.rawXmin = qMin(col.rawXmin, x);
-    col.rawXmax = qMax(col.rawXmax, x);
-    col.rawYmin = qMin(col.rawYmin, y);
-    col.rawYmax = qMax(col.rawYmax, y);
+    extendRange(col.rawXmin, col.rawXmax, x, x);
+    extendRange(col.rawYmin, col.rawYmax, y, y);
     return true;
 }
 
@@ -2482,10 +2480,10 @@ void setColumnData(ChartColumn &col, const QList<QPointF> &points, const QList<d
     for (int i = 0; i < points.size(); ++i) {
         const QPointF &p = points[i];
         // the bars have to fit inside the plot, so the bounds cover the bar ends
-        col.rawXmin = qMin(col.rawXmin, p.x());
-        col.rawXmax = qMax(col.rawXmax, p.x());
-        col.rawYmin = qMin(col.rawYmin, p.y() - col.series->errLow(i));
-        col.rawYmax = qMax(col.rawYmax, p.y() + col.series->errHigh(i));
+        extendRange(col.rawXmin, col.rawXmax, p.x(), p.x());
+        extendRange(col.rawYmin, col.rawYmax, p.y(), p.y());
+        extendRange(col.rawYmin, col.rawYmax, p.y() - col.series->errLow(i),
+                    p.y() + col.series->errHigh(i));
     }
 }
 

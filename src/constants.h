@@ -125,6 +125,12 @@ constexpr int SMOOTH_ORDER_DEFAULT  = 4;   ///< Default smoothing polynomial ord
 constexpr int COMPLETION_CHARS_MIN = 1;  ///< Min characters before auto-completion triggers
 constexpr int COMPLETION_CHARS_MAX = 32; ///< Max characters before auto-completion triggers
 
+// ---- Reformatting of input lines -----------------------------------------
+constexpr int REFORMAT_COMMAND_WIDTH = 16; ///< Default width of commands
+constexpr int REFORMAT_TYPE_WIDTH    = 4;  ///< Default width of atom, bond, etc. types
+constexpr int REFORMAT_ID_WIDTH      = 8;  ///< Default width of IDs
+constexpr int REFORMAT_NAME_WIDTH    = 8;  ///< Default width of names
+
 // ---- Inactive (grayed out) icons -----------------------------------------
 /** Gray level that the pixels of an inactive icon are faded towards */
 constexpr int GRAYSCALE_MIDPOINT = 145;

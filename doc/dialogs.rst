@@ -184,7 +184,8 @@ General Settings
      from the LAMMPS web server; it is disabled for LAMMPS-GUI executables
      compiled with MSVC, for which no compatible pre-built library
      exists.  After changing this setting, LAMMPS-GUI
-     needs to be re-launched.  This setting is remembered separately for
+     needs to be re-launched.  With an empty path LAMMPS-GUI searches for
+     the library in the standard locations when it starts.  This setting is remembered separately for
      each compiler toolchain LAMMPS-GUI was built with, so for example an
      MSVC build and a MinGW build on the same machine each keep their own
      library: a library built against a different C runtime loads and runs,
@@ -284,7 +285,8 @@ This tab allows adjusting settings of the :ref:`editor window <editor>`.
 Specifically, one can set the amount of padding to be added to LAMMPS commands,
 types or type ranges, IDs (e.g., for fixes), and names (e.g., for groups).
 The value set is the minimum width for the text element and it can be
-chosen in the range between 1 and 32.
+chosen in the range between 1 and 32.  The defaults are 16, 4, 8, and 8,
+respectively.
 
 The three settings which follow enable or disable the automatic
 reformatting when hitting the 'Enter' key, the automatic display of
@@ -296,8 +298,8 @@ The last setting enables or disables (default: enabled) the static
 input check (see the *Check Input via Heuristics* entry of the
 :ref:`Run menu <run_menu>`) that runs automatically before every run.
 Only error-level findings, which would make LAMMPS reject the input,
-open a dialog asking whether to run anyway; warnings are only noted in
-the status bar.
+open a dialog asking whether to run anyway; the number of warnings is
+only noted in the status bar after the run.
 
 Charts Settings
 ^^^^^^^^^^^^^^^

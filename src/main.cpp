@@ -317,7 +317,7 @@ int main(int argc, char *argv[])
                          "\" is an image file. Use -i/--image to open it.");
             return 1;
         }
-        if (looksLikeBinaryFile(fileName)) {
+        if (decompressCommand(fileName).isEmpty() && looksLikeBinaryFile(fileName)) {
             critical(nullptr, "Cannot View Binary File as Text",
                      "\"" + QFileInfo(fileName).fileName() + "\" appears to be a binary file.");
             return 1;

@@ -21,6 +21,8 @@
 #include <QJsonValue>
 #include <QRegularExpression>
 #include <QStringView>
+#include <cmath>
+#include <limits>
 #include <utility>
 
 void PlotData::setColumnNames(const QStringList &columnNames)
@@ -85,6 +87,27 @@ const QRegularExpression &whitespaceRe()
     return re;
 }
 
+bool fieldToNumber(QStringView field, double &value)
+{
+    bool good = false;
+    value     = field.toDouble(&good);
+    if (good) return true;
+
+    const bool negative = field.startsWith(u'-');
+    if (negative || field.startsWith(u'+')) field = field.mid(1);
+    if (field.startsWith(u'.')) field = field.mid(1);
+    if (field.compare(QLatin1String("nan"), Qt::CaseInsensitive) == 0) {
+        value = std::numeric_limits<double>::quiet_NaN();
+        return true;
+    }
+    if (field.compare(QLatin1String("inf"), Qt::CaseInsensitive) == 0) {
+        value = std::numeric_limits<double>::infinity();
+        if (negative) value = -value;
+        return true;
+    }
+    return false;
+}
+
 bool numericFields(QStringView line, std::vector<double> &row)
 {
     row.clear();
@@ -97,9 +120,8 @@ bool numericFields(QStringView line, std::vector<double> &row)
         qsizetype j = i;
         while ((j < n) && !line[j].isSpace())
             ++j;
-        bool good      = false;
-        const double d = line.mid(i, j - i).toDouble(&good);
-        if (!good) return false;
+        double d = 0.0;
+        if (!fieldToNumber(line.mid(i, j - i), d)) return false;
         row.push_back(d);
         i = j;
     }
@@ -156,9 +178,8 @@ bool tokensToRow(const QStringList &toks, std::vector<double> &row, bool skipEmp
     for (const QString &t : toks) {
         const QString tok = skipEmpty ? t.trimmed() : t;
         if (skipEmpty && tok.isEmpty()) continue;
-        bool good      = false;
-        const double v = tok.toDouble(&good);
-        if (!good) return false;
+        double v = 0.0;
+        if (!fieldToNumber(tok, v)) return false;
         row.push_back(v);
     }
     return true;
@@ -188,9 +209,8 @@ PlotData parsePlotCsv(const QString &text, QString *error)
             headerDone      = true;
             bool allNumeric = !toks.isEmpty();
             for (const QString &t : toks) {
-                bool ok = false;
-                t.toDouble(&ok);
-                if (!ok) {
+                double v = 0.0;
+                if (!fieldToNumber(t, v)) {
                     allNumeric = false;
                     break;
                 }
@@ -330,9 +350,8 @@ PlotData parsePlotYaml(const QString &text, QString *error)
                         break;
                     }
                     const QString val = pair.mid(colon + 1).trimmed();
-                    bool good         = false;
-                    const double v    = val.toDouble(&good);
-                    if (!good) {
+                    double v          = 0.0;
+                    if (!fieldToNumber(val, v)) {
                         ok = false;
                         break;
                     }
@@ -471,6 +490,14 @@ QString fmt(double v)
 {
     return QString::number(v, 'g', 8);
 }
+
+// YAML has its own spelling of the special values; a plain "nan" is a string
+QString yamlNumber(double v)
+{
+    if (std::isnan(v)) return QStringLiteral(".nan");
+    if (std::isinf(v)) return (v < 0.0) ? QStringLiteral("-.inf") : QStringLiteral(".inf");
+    return fmt(v);
+}
 } // namespace
 
 QString writePlotCsv(const PlotData &data)
@@ -523,7 +550,7 @@ QString writePlotYaml(const PlotData &data)
         out += "  - [";
         for (int c = 0; c < data.columnCount(); ++c) {
             if (c) out += ", ";
-            out += fmt(data.column(c)[r]);
+            out += yamlNumber(data.column(c)[r]);
         }
         out += "]\n";
     }

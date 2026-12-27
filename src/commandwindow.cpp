@@ -94,7 +94,7 @@ constexpr auto VIEWERPREFIX = "gui-";
 // Shells do not agree on how to name the exit status, the working directory or
 // the prompt, so the few things this window has to say to one are chosen by
 // family rather than assumed to be POSIX.
-enum class ShellKind { Posix, Zsh, Csh, Cmd };
+enum class ShellKind { Posix, Zsh, Csh, Cmd, PowerShell };
 
 ShellKind shellKind(const QString &program)
 {
@@ -102,6 +102,8 @@ ShellKind shellKind(const QString &program)
 #if defined(Q_OS_WIN32)
     if (name.startsWith("cmd")) return ShellKind::Cmd;
 #endif
+    // the bundled version on Windows and the current one, which exists elsewhere, too
+    if (name.startsWith("powershell") || name.startsWith("pwsh")) return ShellKind::PowerShell;
     // csh and tcsh; no other common shell name ends in "csh"
     if (name.endsWith("csh")) return ShellKind::Csh;
     if (name.endsWith("zsh")) return ShellKind::Zsh;
@@ -113,6 +115,9 @@ QStringList shellArgs(const QString &program)
     switch (shellKind(program)) {
         case ShellKind::Cmd:
             return {};
+        case ShellKind::PowerShell:
+            // "-Command -" reads the commands from the pipe, without a prompt
+            return {"-NoLogo", "-NoExit", "-Command", "-"};
         case ShellKind::Csh:
         case ShellKind::Zsh:
             // neither runs its line editor when what it reads is not a terminal,
@@ -137,6 +142,9 @@ QString shellInit(const QString &program)
         case ShellKind::Cmd:
             // cmd.exe otherwise echoes every line it is fed
             return QStringLiteral("@echo off");
+        case ShellKind::PowerShell:
+            // progress bars are drawn for a terminal
+            return QStringLiteral("$ProgressPreference = 'SilentlyContinue'");
         case ShellKind::Csh:
             // "unset edit" is what stops csh echoing the line back
             return QStringLiteral("set prompt = \"\" ; set prompt2 = \"\" ; unset edit");
@@ -167,6 +175,8 @@ QString sizeCommand(const QString &program, int cols, int rows)
         case ShellKind::Cmd:
             // cmd.exe takes the size from the console it is attached to
             return {};
+        case ShellKind::PowerShell:
+            return QStringLiteral("$env:COLUMNS = %1 ; $env:LINES = %2").arg(cols).arg(rows);
         case ShellKind::Csh:
             return QStringLiteral("setenv COLUMNS %1 ; setenv LINES %2").arg(cols).arg(rows);
         default:
@@ -186,16 +196,32 @@ QString singleQuoted(const QString &text)
 
 // csh takes the name and the body as two words, everything else writes an
 // assignment; cmd.exe has no aliases at all, only doskey macros, which behave
-// differently enough not to pretend otherwise.
+// differently enough not to pretend otherwise.  Those of PowerShell cannot take
+// arguments, and it has a formatted "ls" of its own.
 QString aliasCommand(const QString &program, const ShellAlias &alias)
 {
     switch (shellKind(program)) {
-        case ShellKind::Cmd:
+        case ShellKind::Cmd: // FALLTHROUGH
+        case ShellKind::PowerShell:
             return {};
         case ShellKind::Csh:
             return QStringLiteral("alias %1 %2").arg(alias.first, singleQuoted(alias.second));
         default:
             return QStringLiteral("alias %1=%2").arg(alias.first, singleQuoted(alias.second));
+    }
+}
+
+// Withdraw a definition made with aliasCommand()
+QString unaliasCommand(const QString &program, const ShellAlias &alias)
+{
+    switch (shellKind(program)) {
+        case ShellKind::Cmd: // FALLTHROUGH
+        case ShellKind::PowerShell:
+            return {};
+        case ShellKind::Csh:
+            return QStringLiteral("unalias %1").arg(alias.first);
+        default:
+            return QStringLiteral("unalias %1 2>/dev/null").arg(alias.first);
     }
 }
 
@@ -216,6 +242,20 @@ QStringList viewerCommands(const QString &program, const Viewer &viewer, const Q
         case ShellKind::Cmd:
             // no functions, and doskey macros do not behave enough like one
             return {};
+        case ShellKind::PowerShell: {
+            // wildcards are expanded by the commands rather than by the shell,
+            // and an argument may be a list, such as the output of another command
+            const QString helper = QStringLiteral("__lgui_") + what;
+            return {QStringLiteral("function global:%1 { foreach ($a in ($args | ForEach-Object"
+                                   " { $_ })) { if (Test-Path $a) { foreach ($f in"
+                                   " (Resolve-Path $a)) { Write-Host \"%2%3_$($f.ProviderPath)\" }"
+                                   " } else { Write-Host \"%2%3_$a\" } } }")
+                        .arg(helper, mark, what),
+                    QStringLiteral("function global:%1 { %2 @args }").arg(prefixed, helper),
+                    QStringLiteral("if (-not (Get-Command %1 -ErrorAction SilentlyContinue))"
+                                   " { function global:%1 { %2 @args } }")
+                        .arg(name, helper)};
+        }
         case ShellKind::Csh: {
             // csh has aliases rather than functions, and an alias body is one
             // line, so there is no loop to be had here -- but none is needed:
@@ -248,6 +288,12 @@ QString sentinelCommand(const QString &program, const QString &mark)
     switch (shellKind(program)) {
         case ShellKind::Cmd:
             return QStringLiteral("echo %1%%errorlevel%%_%%CD%%").arg(mark);
+        case ShellKind::PowerShell:
+            // $? is only true or false; the exit code belongs to the last program
+            // and is kept when a command of PowerShell itself fails after that
+            return QStringLiteral("Write-Host \"`n%1$(if ($?) {0} elseif ($LASTEXITCODE)"
+                                  " {$LASTEXITCODE} else {1})_$($PWD.ProviderPath)\"")
+                .arg(mark);
         case ShellKind::Csh:
             // echo is a builtin and sets a status of its own, so the one being
             // reported has to be put aside before the first of them runs
@@ -671,8 +717,10 @@ void CommandWindow::editAliases()
         const auto same = [&alias](const ShellAlias &other) {
             return other.first == alias.first;
         };
-        if (std::none_of(after.begin(), after.end(), same))
-            updates << QStringLiteral("unalias %1 2>/dev/null").arg(alias.first);
+        if (std::none_of(after.begin(), after.end(), same)) {
+            const QString command = unaliasCommand(shellprogram, alias);
+            if (!command.isEmpty()) updates << command;
+        }
     }
     for (const auto &alias : after) {
         const QString command = aliasCommand(shellprogram, alias);
@@ -732,10 +780,21 @@ void CommandWindow::changeDirectory(const QString &dir)
     if (dir.isEmpty() || !shell || shell->state() != QProcess::Running) return;
     // quoted the way the shell reads it: cmd.exe takes double quotes and needs
     // /d to follow the path onto another drive; everywhere else single quotes
-    // are what keep a "$", a backtick, or a backslash in the path literal
-    const QString command = (shellKind(shellprogram) == ShellKind::Cmd)
-                                ? QStringLiteral("cd /d \"%1\"").arg(QDir::toNativeSeparators(dir))
-                                : QStringLiteral("cd ") + singleQuoted(dir);
+    // are what keep a "$", a backtick, or a backslash in the path literal, and
+    // PowerShell writes a single quote in them as two
+    QString command;
+    switch (shellKind(shellprogram)) {
+        case ShellKind::Cmd:
+            command = QStringLiteral("cd /d \"%1\"").arg(QDir::toNativeSeparators(dir));
+            break;
+        case ShellKind::PowerShell:
+            command = QStringLiteral("Set-Location -LiteralPath '%1'")
+                          .arg(QString(dir).replace(u'\'', QLatin1String("''")));
+            break;
+        default:
+            command = QStringLiteral("cd ") + singleQuoted(dir);
+            break;
+    }
     sendWhenIdle({command, sentinelCommand(shellprogram, sentinel)});
 }
 

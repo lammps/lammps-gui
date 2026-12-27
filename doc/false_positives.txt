@@ -49,6 +49,7 @@ cueing
 customfunc
 customizations
 dateCompare
+decompressCommand
 defaultFileStem
 defocus
 defocusing
@@ -60,6 +61,7 @@ Destructor
 dev
 dialogs
 dihedral
+disconnectInputFields
 dll
 dlopen
 dmg
