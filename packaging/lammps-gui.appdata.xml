@@ -63,6 +63,7 @@
         <p>Maintenance release</p>
         <ul>
           <li>Update false positives list for version 9.2.0 of the sphinx spellchecker</li>
+          <li>Fix packaging bug that created broken Windows installers</li>
         </ul>
       </description>
     </release>
