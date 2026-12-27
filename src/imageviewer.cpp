@@ -285,12 +285,10 @@ void saveJsonColors(QWidget *parent, const QJsonArray &colors, const QJsonObject
     root["colors"]      = colors;
     root["lights"]      = lights;
 
-    QString fileName = QFileDialog::getSaveFileName(parent, "Save Colors to JSON",
-                                                    QDir::current().absoluteFilePath("colors.json"),
-                                                    Cfg::FILTER_JSON);
+    const QString fileName =
+        askSaveFileName(parent, "Save Colors to JSON", "colors.json", Cfg::FILTER_JSON, "json");
     if (fileName.isEmpty()) return;
-    saveTextFile(parent, ensureFileSuffix(fileName, "json"),
-                 QString::fromUtf8(QJsonDocument(root).toJson()));
+    saveTextFile(parent, fileName, QString::fromUtf8(QJsonDocument(root).toJson()));
 }
 
 // select the combo box entry matching the given text, if present (leave unchanged otherwise)

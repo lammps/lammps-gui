@@ -79,13 +79,20 @@ FindAndReplace::FindAndReplace(CodeEditor *_editor, QWidget *parent) :
 
 /* ---------------------------------------------------------------------- */
 
-void FindAndReplace::findNext()
+QTextDocument::FindFlags FindAndReplace::findFlags() const
 {
-    auto text = search->text();
-
     auto find_flags = QTextDocument::FindFlags();
     if (withcase->isChecked()) find_flags |= QTextDocument::FindCaseSensitively;
     if (whole->isChecked()) find_flags |= QTextDocument::FindWholeWords;
+    return find_flags;
+}
+
+/* ---------------------------------------------------------------------- */
+
+void FindAndReplace::findNext()
+{
+    const auto text       = search->text();
+    const auto find_flags = findFlags();
 
     if (!text.isEmpty()) {
         if (!editor->find(text, find_flags) && wrap->isChecked()) {
@@ -118,25 +125,9 @@ void FindAndReplace::replaceNext()
 
 void FindAndReplace::replaceAll()
 {
-    auto text = search->text();
-    if (text.isEmpty()) return;
-
-    // cannot perform replace all if the replacement text contains the search text
-    if (replace->text().contains(search->text())) return;
-
-    // drop selection if we have one
-    auto cursor = editor->textCursor();
-    if (cursor.hasSelection()) cursor.movePosition(QTextCursor::Left);
-
-    findNext();
-    cursor = editor->textCursor();
-
-    // keep replacing until findNext() does not find anything anymore
-    while (cursor.hasSelection()) {
-        cursor.insertText(replace->text());
-        findNext();
-        cursor = editor->textCursor();
-    }
+    // with "Wrap around" the search covers the entire document, wherever it starts
+    const int start = wrap->isChecked() ? 0 : editor->textCursor().selectionStart();
+    replaceAllText(editor->document(), search->text(), replace->text(), findFlags(), start);
 }
 
 /* ---------------------------------------------------------------------- */

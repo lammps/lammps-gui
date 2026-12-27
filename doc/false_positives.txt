@@ -8,6 +8,7 @@ Alvares
 Antialias
 anticorrelation
 argIndex
+askSaveFileName
 aspherical
 autobond
 autocorrelation
@@ -265,6 +266,7 @@ recalibrate
 recurse
 renameColumns
 renameToBackup
+replaceAllText
 resizable
 restoreStdout
 reStructuredText

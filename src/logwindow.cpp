@@ -18,8 +18,6 @@
 
 #include <QAction>
 #include <QDesktopServices>
-#include <QDir>
-#include <QFileDialog>
 #include <QFont>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -217,12 +215,9 @@ void LogWindow::nextWarning()
 
 void LogWindow::saveAs()
 {
-    const QString defaultname =
-        QDir::current().absoluteFilePath(defaultFileStem(filename) + ".log");
-    QString logFileName =
-        QFileDialog::getSaveFileName(this, "Save Log to File", defaultname, Cfg::FILTER_LOG);
+    const QString logFileName = askSaveFileName(
+        this, "Save Log to File", defaultFileStem(filename) + ".log", Cfg::FILTER_LOG, "log");
     if (logFileName.isEmpty()) return;
-    logFileName = ensureFileSuffix(logFileName, "log");
 
     saveTextFile(this, logFileName, toPlainText());
 }
@@ -237,13 +232,11 @@ void LogWindow::extractYaml()
     // ignore if no YAML format lines in buffer
     if (!checkYaml()) return;
 
-    const QString defaultname =
-        QDir::current().absoluteFilePath(defaultFileStem(filename) + ".yaml");
-    QString yamlFileName =
-        QFileDialog::getSaveFileName(this, "Save YAML data to File", defaultname, Cfg::FILTER_YAML);
+    const QString yamlFileName =
+        askSaveFileName(this, "Save YAML data to File", defaultFileStem(filename) + ".yaml",
+                        Cfg::FILTER_YAML, "yaml");
     // cannot save without filename
     if (yamlFileName.isEmpty()) return;
-    yamlFileName = ensureFileSuffix(yamlFileName, "yaml");
 
     QString text;
     for (auto block = document()->begin(); block != document()->end(); block = block.next()) {

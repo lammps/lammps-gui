@@ -134,6 +134,14 @@ protected:
      * On failure a warning is shown and the buffer remains marked as modified. */
     void writeFile(const QString &filename);
 
+    /** @brief Full path of the file in the editor; only valid if the buffer has a name */
+    [[nodiscard]] QString currentFilePath() const;
+
+    /** @brief Ask for the name of a file to save the editor buffer to
+     *  @param caption Title of the file dialog
+     *  @return selected file name, or an empty string if canceled */
+    [[nodiscard]] QString askInputFileName(const QString &caption);
+
 public:
     /**
      * @brief Load a file into the editor
@@ -523,6 +531,12 @@ private:
      * Call this before any step that cannot be undone, e.g. abortRun().
      */
     bool confirmUnsavedChanges(const QString &question);
+
+    /**
+     * @brief Get ready for relaunching LAMMPS-GUI, which discards the buffer and ends a run
+     * @return true if LAMMPS-GUI may be relaunched, false if the user canceled or saving failed
+     */
+    bool prepareRelaunch();
 
     /** @brief End a running simulation and dispose of its runner thread */
     void abortRun();

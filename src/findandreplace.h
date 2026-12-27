@@ -13,6 +13,7 @@
 #define FIND_AND_REPLACE_H
 
 #include <QDialog>
+#include <QTextDocument>
 
 class CodeEditor;
 class QLineEdit;
@@ -56,6 +57,9 @@ private slots:
     void quit();        ///< Quit the entire application (via LammpsGui::quit)
 
 private:
+    /** @brief Search options for the current state of the check boxes */
+    [[nodiscard]] QTextDocument::FindFlags findFlags() const;
+
     CodeEditor *editor;                 ///< Editor to search in
     QLineEdit *search, *replace;        ///< Search and replacement text fields
     QCheckBox *withcase, *wrap, *whole; ///< Options: case-sensitive, wrap around, whole words

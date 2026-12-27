@@ -99,6 +99,16 @@ const QHash<QString, int> buttonToPrecision = {{"inteldouble", AcceleratorTab::D
 
 void Preferences::accept()
 {
+    // the layout is applied when the main window is built, so a change
+    // only takes effect in a fresh process
+    auto *radio = tabWidget->findChild<QRadioButton *>("layoutdocked");
+    const bool newlayout =
+        radio && (radio->isChecked() != settings->value(Keys::DOCKED, false).toBool());
+
+    // relaunching discards the editor buffer.  Ask before any setting is stored,
+    // so that "Cancel" leads back to this dialog with nothing changed
+    if ((needRelaunch || newlayout) && !lammpsgui->prepareRelaunch()) return;
+
     // store all data in settings class
     // and then confirm accepting
 
@@ -193,14 +203,8 @@ void Preferences::accept()
     if (box) settings->setValue(Keys::ECHO, box->isChecked());
     box = tabWidget->findChild<QCheckBox *>("cite");
     if (box) settings->setValue(Keys::CITE, box->isChecked());
-    auto *radio = tabWidget->findChild<QRadioButton *>("layoutdocked");
-    if (radio) {
-        // the layout is applied when the main window is built, so a change
-        // only takes effect in a fresh process
-        if (radio->isChecked() != settings->value(Keys::DOCKED, false).toBool())
-            requestRelaunch("The window layout was changed.");
-        settings->setValue(Keys::DOCKED, radio->isChecked());
-    }
+    if (newlayout) requestRelaunch("The window layout was changed.");
+    if (radio) settings->setValue(Keys::DOCKED, radio->isChecked());
     box = tabWidget->findChild<QCheckBox *>("maximized");
     if (box) settings->setValue(Keys::MAXIMIZED, box->isChecked());
     auto *shell = tabWidget->findChild<QComboBox *>("shell");

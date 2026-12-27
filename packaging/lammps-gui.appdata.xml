@@ -64,6 +64,11 @@
         <ul>
           <li>Update false positives list for version 9.2.0 of the sphinx spellchecker</li>
           <li>Fix packaging bug that created broken Windows installers</li>
+          <li>Don't hang on Replace All</li>
+          <li>Check before replacing a file when saving</li>
+          <li>don't relaunch LAMMPS-GUI without asking to save unsaved changes</li>
+          <li>undo "shell cd" before saving a file so it will save to its original location</li>
+          <li>don't delete the selection after drag-n-drop</li>
         </ul>
       </description>
     </release>

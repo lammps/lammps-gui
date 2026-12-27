@@ -21,6 +21,7 @@
 #include <QSize>
 #include <QString>
 #include <QStringList>
+#include <QTextDocument>
 #include <QtGlobal>
 #include <initializer_list>
 #include <memory>
@@ -34,7 +35,6 @@ class QAbstractButton;
 class QDialogButtonBox;
 class QMessageBox;
 class QScrollArea;
-class QTextDocument;
 
 // OS specific default fonts (managed via unique_ptr for automatic cleanup)
 extern std::unique_ptr<QFont> GUI_MONOFONT;
@@ -165,6 +165,39 @@ extern void exportImage(QWidget *parent, QImage *image, const QString &title,
  * @return the file name with the default suffix appended if it had none
  */
 [[nodiscard]] extern QString ensureFileSuffix(const QString &filename, const QString &suffix);
+
+/**
+ * @brief Ask for the name of a file to save to
+ * @param parent      Parent widget for the dialogs
+ * @param caption     Title of the file dialog
+ * @param defaultname Suggested file name; relative to the working directory unless absolute
+ * @param filter      File type filter of the file dialog
+ * @param suffix      Default suffix (without the leading dot) for a name without one
+ * @return the selected file name including a suffix, or an empty string if canceled
+ *
+ * Use this instead of QFileDialog::getSaveFileName(): the file dialog asks for
+ * confirmation only if a file with the name as it was typed exists.  This function
+ * also asks when the name matches an existing file after adding the default suffix,
+ * and returns to the file dialog if that file must not be replaced.
+ */
+[[nodiscard]] extern QString askSaveFileName(QWidget *parent, const QString &caption,
+                                             const QString &defaultname, const QString &filter,
+                                             const QString &suffix);
+
+/**
+ * @brief Replace all occurrences of a text in a document
+ * @param document    Document to modify
+ * @param text        Text to search for
+ * @param replacement Text to insert instead
+ * @param flags       Search options, e.g. for case-sensitive or whole word matches
+ * @param start       Position in the document where to start
+ * @return number of replacements
+ *
+ * Replaced text is not searched again, so @p replacement may contain @p text.
+ * All replacements are undone in a single step.
+ */
+extern int replaceAllText(QTextDocument *document, const QString &text, const QString &replacement,
+                          QTextDocument::FindFlags flags, int start = 0);
 
 /**
  * @brief Write text to a file as UTF-8 and check that all of it was written

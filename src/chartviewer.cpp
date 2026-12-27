@@ -1988,10 +1988,9 @@ PlotData ChartWindow::chartsToPlotData() const
 static void writeExport(QWidget *parent, const QString &caption, const QString &defaultname,
                         const QString &filter, const QString &suffix, const QString &text)
 {
-    QString fileName = QFileDialog::getSaveFileName(
-        parent, caption, QDir::current().absoluteFilePath(defaultname), filter);
+    const QString fileName = askSaveFileName(parent, caption, defaultname, filter, suffix);
     if (fileName.isEmpty()) return;
-    saveTextFile(parent, ensureFileSuffix(fileName, suffix), text);
+    saveTextFile(parent, fileName, text);
 }
 
 void ChartWindow::exportDat()

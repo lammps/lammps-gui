@@ -22,7 +22,6 @@
 #include <QClipboard>
 #include <QDir>
 #include <QFile>
-#include <QFileDialog>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -677,11 +676,9 @@ void SlideShow::saveCurrentImage()
 
 void SlideShow::movie()
 {
-    QString fileName = QFileDialog::getSaveFileName(
-        this, "Export to Movie File",
-        QDir::current().absoluteFilePath(defaultFileStem(filename) + ".mp4"), Cfg::FILTER_MOVIE);
+    const QString fileName = askSaveFileName(
+        this, "Export to Movie File", defaultFileStem(filename) + ".mp4", Cfg::FILTER_MOVIE, "mp4");
     if (fileName.isEmpty()) return;
-    fileName = ensureFileSuffix(fileName, "mp4");
 
     // restrict the exported frames to the active [Start, Stop] range
     const int lo = startIdx();

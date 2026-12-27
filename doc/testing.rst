@@ -208,6 +208,23 @@ the application.
   prefix, and known file extensions, with ``lammps`` as fallback) and for
   appending a default suffix to a file name without one.
 
+**Save Dialog (askSaveFileName)**
+  Tests that operate the file dialog like a user would:
+
+  - Adding the default suffix to a name entered without one
+  - Asking before an existing file with that added suffix is replaced, and
+    returning to the file dialog if the answer is no
+  - Canceling the file dialog
+
+**Replacing Text (replaceAllText)**
+  Tests for the function behind *Replace All* in the
+  *Find and Replace* dialog:
+
+  - A replacement that contains the search text or differs only in case
+  - Undoing all replacements in a single step
+  - Case-sensitive and whole word matches, and the start position
+  - Empty search text or replacement
+
 **Writing Text Files (writeTextFile)**
   Tests for the function behind all saving of text files:
 

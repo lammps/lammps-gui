@@ -15,13 +15,19 @@
 
 #include <gtest/gtest.h>
 
-#include <QCoreApplication>
+#include <QApplication>
+#include <QDialog>
 #include <QDir>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QImage>
+#include <QLineEdit>
+#include <QMessageBox>
 #include <QString>
 #include <QTemporaryDir>
+#include <QTextDocument>
+#include <QTimer>
 
 #include <cstdio>
 #include <string>
@@ -31,18 +37,20 @@ class HelpersTest : public ::testing::Test {
 protected:
     static void SetUpTestSuite()
     {
-        // Create QCoreApplication if it doesn't exist
-        if (!QCoreApplication::instance()) {
+        // QApplication needed for tests with dialogs and text documents
+        if (!QApplication::instance()) {
+            // Use offscreen platform to avoid display requirement
+            qputenv("QT_QPA_PLATFORM", "offscreen");
             static int argc     = 1;
             static char *argv[] = {(char *)"test_helpers"};
-            app                 = new QCoreApplication(argc, argv);
+            app                 = new QApplication(argc, argv);
         }
     }
 
-    static QCoreApplication *app;
+    static QApplication *app;
 };
 
-QCoreApplication *HelpersTest::app = nullptr;
+QApplication *HelpersTest::app = nullptr;
 
 // Tests for dateCompare function
 
@@ -754,6 +762,133 @@ TEST(EnsureFileSuffix, KeepsExistingSuffix)
 TEST(EnsureFileSuffix, EmptyStaysEmpty)
 {
     EXPECT_EQ(ensureFileSuffix("", "log"), QString(""));
+}
+
+// Tests for askSaveFileName function
+
+namespace {
+// Acts as the user of the modal dialogs: enters a name into each file dialog, or
+// cancels it when out of names, and gives the same answer to every question
+class DialogUser : public QTimer {
+public:
+    DialogUser(const QStringList &_names, QMessageBox::StandardButton _answer) :
+        names(_names), answer(_answer)
+    {
+        connect(this, &QTimer::timeout, this, &DialogUser::act);
+        start(20);
+    }
+
+    QStringList questions; ///< window titles of the message boxes that came up
+    QStringList proposals; ///< file names proposed by the file dialogs
+
+private:
+    void act()
+    {
+        auto *dialog = QApplication::activeModalWidget();
+        if (auto *box = qobject_cast<QMessageBox *>(dialog)) {
+            questions << box->windowTitle();
+            box->done(answer);
+        } else if (auto *files = qobject_cast<QFileDialog *>(dialog)) {
+            auto *edit = files->findChild<QLineEdit *>("fileNameEdit");
+            ASSERT_NE(edit, nullptr);
+            // the dialog waits for the answer to its own question
+            if (files == waiting) return;
+            proposals << edit->text();
+            if (names.isEmpty()) {
+                files->reject();
+            } else {
+                waiting = files;
+                edit->setText(names.takeFirst());
+                QMetaObject::invokeMethod(files, "accept");
+                waiting = nullptr;
+            }
+        }
+    }
+
+    QStringList names;
+    QMessageBox::StandardButton answer;
+    QFileDialog *waiting = nullptr;
+};
+} // namespace
+
+TEST_F(HelpersTest, AskSaveFileNameAddsSuffix)
+{
+    QTemporaryDir tmpdir;
+    ASSERT_TRUE(tmpdir.isValid());
+    DialogUser user({"melt"}, QMessageBox::No);
+    EXPECT_EQ(askSaveFileName(nullptr, "Save", tmpdir.filePath("in.lmp"), "*", "lmp"),
+              tmpdir.filePath("melt.lmp"));
+    EXPECT_EQ(user.proposals, QStringList("in.lmp"));
+    EXPECT_TRUE(user.questions.isEmpty());
+}
+
+TEST_F(HelpersTest, AskSaveFileNameConfirmsNameWithAddedSuffix)
+{
+    QTemporaryDir tmpdir;
+    ASSERT_TRUE(tmpdir.isValid());
+    ASSERT_EQ(writeTextFile(tmpdir.filePath("melt.lmp"), "units lj"), QString());
+
+    // replacing the file is accepted
+    DialogUser accept({"melt"}, QMessageBox::Yes);
+    EXPECT_EQ(askSaveFileName(nullptr, "Save", tmpdir.filePath("in.lmp"), "*", "lmp"),
+              tmpdir.filePath("melt.lmp"));
+    EXPECT_EQ(accept.questions, QStringList("File Exists"));
+    accept.stop();
+
+    // when refused, the file dialog comes back for a different name
+    DialogUser refuse({"melt", "other"}, QMessageBox::No);
+    EXPECT_EQ(askSaveFileName(nullptr, "Save", tmpdir.filePath("in.lmp"), "*", "lmp"),
+              tmpdir.filePath("other.lmp"));
+    EXPECT_EQ(refuse.questions, QStringList("File Exists"));
+    EXPECT_EQ(refuse.proposals, QStringList({"in.lmp", "melt.lmp"}));
+}
+
+TEST_F(HelpersTest, AskSaveFileNameCancel)
+{
+    QTemporaryDir tmpdir;
+    ASSERT_TRUE(tmpdir.isValid());
+    DialogUser user({}, QMessageBox::No);
+    EXPECT_EQ(askSaveFileName(nullptr, "Save", tmpdir.filePath("in.lmp"), "*", "lmp"), QString());
+}
+
+// Tests for replaceAllText function
+
+TEST_F(HelpersTest, ReplaceAllTextReplacesEveryMatch)
+{
+    QTextDocument doc("pair_style lj/cut 2.5\npair_style lj/cut/lj/cut");
+    doc.clearUndoRedoStacks();
+    // the replacement contains the search text
+    EXPECT_EQ(replaceAllText(&doc, "lj/cut", "lj/cut/omp", {}), 3);
+    EXPECT_EQ(doc.toPlainText(),
+              QString("pair_style lj/cut/omp 2.5\npair_style lj/cut/omp/lj/cut/omp"));
+
+    // all of it is a single step for undo
+    doc.undo();
+    EXPECT_EQ(doc.toPlainText(), QString("pair_style lj/cut 2.5\npair_style lj/cut/lj/cut"));
+    EXPECT_FALSE(doc.isUndoAvailable());
+}
+
+TEST_F(HelpersTest, ReplaceAllTextOptions)
+{
+    // the replacement differs only in case, and the search ignores that by default
+    QTextDocument doc("Label label labels LABEL");
+    EXPECT_EQ(replaceAllText(&doc, "Label", "label", {}), 4);
+    EXPECT_EQ(doc.toPlainText(), QString("label label labels label"));
+
+    EXPECT_EQ(replaceAllText(&doc, "Label", "x", QTextDocument::FindCaseSensitively), 0);
+    EXPECT_EQ(replaceAllText(&doc, "label", "x", QTextDocument::FindWholeWords), 3);
+    EXPECT_EQ(doc.toPlainText(), QString("x x labels x"));
+}
+
+TEST_F(HelpersTest, ReplaceAllTextStartAndEmpty)
+{
+    QTextDocument doc("a b a b a");
+    EXPECT_EQ(replaceAllText(&doc, "a", "", {}, 2), 2);
+    EXPECT_EQ(doc.toPlainText(), QString("a b  b "));
+    EXPECT_EQ(replaceAllText(&doc, "", "x", {}), 0);
+    EXPECT_EQ(replaceAllText(&doc, "c", "x", {}), 0);
+    EXPECT_EQ(replaceAllText(nullptr, "a", "x", {}), 0);
+    EXPECT_EQ(doc.toPlainText(), QString("a b  b "));
 }
 
 // Tests for writeTextFile function

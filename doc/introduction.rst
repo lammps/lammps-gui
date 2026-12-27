@@ -355,6 +355,9 @@ offer the same choices.  The helper functions include:
   ``showUnsavedChangesDialog`` for standardized unsaved-changes prompts,
   which the main window calls through
   ``LammpsGui::confirmUnsavedChanges()`` to also handle the reply)
+- Saving files (``askSaveFileName`` asks for a file name, adds the default
+  suffix, and asks before an existing file is replaced)
+- Text replacement (``replaceAllText`` replaces all matches in a document)
 - Text file output (``writeTextFile`` writes a text and detects incomplete
   writes, e.g. on a full disk; ``saveTextFile`` also shows a warning)
 - Menu construction (``addMenuAction`` builds a menu action with an

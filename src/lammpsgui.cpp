@@ -1023,12 +1023,10 @@ void LammpsGui::writeRestart()
         return;
     }
 
-    QString fileName = QFileDialog::getSaveFileName(
-        this, "Write Restart File",
-        QDir::current().absoluteFilePath(defaultFileStem(currentFile) + ".restart"),
-        Cfg::FILTER_RESTART);
+    const QString fileName =
+        askSaveFileName(this, "Write Restart File", defaultFileStem(currentFile) + ".restart",
+                        Cfg::FILTER_RESTART, "restart");
     if (fileName.isEmpty()) return;
-    fileName = ensureFileSuffix(fileName, "restart");
 
     {
         StdoutSilencer guard;
@@ -1495,9 +1493,13 @@ void LammpsGui::writeFile(const QString &fileName)
     // update the session state only after the file was written successfully
     const QFileInfo path(fileName);
     currentFile = path.fileName();
-    currentDir  = path.absolutePath();
     updateEditorTitle(currentFile);
-    QDir::setCurrent(currentDir);
+    // when saving to the same folder, leave the working directory alone: a run in
+    // progress may have changed it with a "shell cd" command and still depend on it
+    if (currentDir != path.absolutePath()) {
+        currentDir = path.absolutePath();
+        QDir::setCurrent(currentDir);
+    }
 
     updateRecents(path.absoluteFilePath());
     dirstatus->setText(QString(" Directory: ") + currentDir);
@@ -1509,25 +1511,27 @@ void LammpsGui::writeFile(const QString &fileName)
 void LammpsGui::save()
 {
     purgeInspectList();
-    QString fileName = currentFile;
     // If we don't have a filename from before, get one.
-    if (fileName.isEmpty()) {
-        fileName = QFileDialog::getSaveFileName(
-            this, "Save", QDir::current().absoluteFilePath(defaultFileStem(currentFile) + ".lmp"),
-            Cfg::FILTER_INPUT);
-        fileName = ensureFileSuffix(fileName, "lmp");
-    }
-
-    writeFile(fileName);
+    writeFile(currentFile.isEmpty() ? askInputFileName("Save") : currentFilePath());
 }
 
 void LammpsGui::saveAs()
 {
-    QString fileName = QFileDialog::getSaveFileName(
-        this, "Save as", QDir::current().absoluteFilePath(defaultFileStem(currentFile) + ".lmp"),
-        Cfg::FILTER_INPUT);
-    fileName = ensureFileSuffix(fileName, "lmp");
-    writeFile(fileName);
+    writeFile(askInputFileName("Save as"));
+}
+
+// The current file is always addressed with its folder, since a "shell cd" command
+// in the input changes the working directory of the entire process.
+QString LammpsGui::currentFilePath() const
+{
+    return QDir(currentDir).absoluteFilePath(currentFile);
+}
+
+QString LammpsGui::askInputFileName(const QString &caption)
+{
+    const QString defaultname = defaultFileStem(currentFile) + ".lmp";
+    return askSaveFileName(this, caption, QDir(currentDir).absoluteFilePath(defaultname),
+                           Cfg::FILTER_INPUT, "lmp");
 }
 
 bool LammpsGui::quit()
@@ -1655,6 +1659,16 @@ bool LammpsGui::confirmUnsavedChanges(const QString &question)
         default:
             return false;
     }
+}
+
+bool LammpsGui::prepareRelaunch()
+{
+    autoSave();
+    if (!confirmUnsavedChanges("LAMMPS-GUI must be relaunched to activate the change. "
+                               "Do you want to save the file first?"))
+        return false;
+    abortRun();
+    return true;
 }
 
 void LammpsGui::abortRun()
@@ -2219,6 +2233,10 @@ void LammpsGui::doRun(bool use_buffer, bool dryrun)
         !confirmUnsavedChanges("Do you want to save the buffer before running LAMMPS?"))
         return;
 
+    // undo a "shell cd" command of a previous run: relative paths in the input
+    // refer to the folder of the input file
+    QDir::setCurrent(currentDir);
+
     // fold input script edits into the variables list before it is consumed
     // by the pre-run input check and the variable setup below
     refreshVariables();
@@ -2610,8 +2628,7 @@ void LammpsGui::setDocver()
 void LammpsGui::autoSave()
 {
     // no need to auto-save, if the document has no name or is not modified.
-    QString fileName = currentFile;
-    if (fileName.isEmpty()) return;
+    if (currentFile.isEmpty()) return;
     if (!textEdit->document()->isModified()) return;
 
     // check preference
@@ -2621,7 +2638,7 @@ void LammpsGui::autoSave()
     autosave = settings.value(Keys::AUTOSAVE, false).toBool();
     settings.endGroup();
 
-    if (autosave) writeFile(fileName);
+    if (autosave) writeFile(currentFilePath());
 }
 
 void LammpsGui::setFont(const QFont &newFont)
@@ -2784,7 +2801,7 @@ void LammpsGui::checkUpdate()
                 warning(this, "LAMMPS Shared Library Updated",
                         "The latest LAMMPS library has been downloaded successfully. "
                         "LAMMPS-GUI must be relaunched to activate it.");
-                relaunchOrExit(this);
+                if (prepareRelaunch()) relaunchOrExit(this);
             } else {
                 critical(this, "Check for LAMMPS Update",
                          "Failed to download LAMMPS shared library.", downloader.errorString());
@@ -2918,24 +2935,25 @@ QWizardPage *LammpsGui::tutorialDirectory(int collection, int ntutorial)
     // tutorial number in place; otherwise append a fresh folder (after redirecting
     // away from home/system locations that should not be written to directly)
     const QString folder = coll.dirPrefix + QString::number(ntutorial);
-    const int idx        = currentDir.lastIndexOf("/" + coll.dirPrefix);
+    QString tutorialDir  = currentDir;
+    const int idx        = tutorialDir.lastIndexOf("/" + coll.dirPrefix);
     bool inCollFolder    = false;
     if (idx >= 0) {
         bool ok        = false;
-        QString digits = currentDir.mid(idx + 1 + coll.dirPrefix.size());
+        QString digits = tutorialDir.mid(idx + 1 + coll.dirPrefix.size());
         digits.toInt(&ok);
         inCollFolder = ok && !digits.isEmpty();
     }
     if (inCollFolder) {
-        currentDir.truncate(idx);
-    } else if ((currentDir == QDir::homePath()) ||
-               currentDir.contains("AppData", Qt::CaseInsensitive) ||
-               currentDir.contains("System32", Qt::CaseInsensitive) ||
-               currentDir.contains("Program Files", Qt::CaseInsensitive)) {
-        currentDir = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
+        tutorialDir.truncate(idx);
+    } else if ((tutorialDir == QDir::homePath()) ||
+               tutorialDir.contains("AppData", Qt::CaseInsensitive) ||
+               tutorialDir.contains("System32", Qt::CaseInsensitive) ||
+               tutorialDir.contains("Program Files", Qt::CaseInsensitive)) {
+        tutorialDir = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
     }
-    currentDir.append("/" + folder);
-    directory->setText(currentDir);
+    tutorialDir.append("/" + folder);
+    directory->setText(tutorialDir);
 
     auto *dirbutton = new QPushButton("&Choose");
     dirlayout->addWidget(directory);

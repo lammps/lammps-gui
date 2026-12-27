@@ -41,6 +41,7 @@
 #include <QStyle>
 #include <QStyleHints>
 #include <QTemporaryFile>
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QWidget>
 
@@ -336,11 +337,9 @@ QString getLammpsDownloadUrl()
 void exportImage(QWidget *parent, QImage *image, const QString &title, const QString &defaultname)
 {
     if (!image) return;
-    QString fileName = QFileDialog::getSaveFileName(parent, "Export Current Image to Image File",
-                                                    QDir::current().absoluteFilePath(defaultname),
-                                                    Cfg::FILTER_IMAGE);
+    const QString fileName = askSaveFileName(parent, "Export Current Image to Image File",
+                                             defaultname, Cfg::FILTER_IMAGE, "png");
     if (fileName.isEmpty()) return;
-    fileName = ensureFileSuffix(fileName, "png");
 
     // try direct save and if it fails write to PNG and then convert with ImageMagick if available
     if (!image->save(fileName)) {
@@ -486,6 +485,65 @@ QString ensureFileSuffix(const QString &filename, const QString &suffix)
 {
     if (filename.isEmpty() || !QFileInfo(filename).suffix().isEmpty()) return filename;
     return filename + '.' + suffix;
+}
+
+namespace {
+// same question as in the file dialog, for a file name it has not seen
+bool confirmOverwrite(QWidget *parent, const QString &filename)
+{
+    QMessageBox mb(parent);
+    mb.setWindowTitle("File Exists");
+    mb.setWindowIcon(parent ? parent->windowIcon() : QIcon());
+    mb.setText(QString("The file \"%1\" already exists.").arg(QFileInfo(filename).fileName()));
+    mb.setInformativeText("Do you want to replace it?");
+    const int extent = mb.style()->pixelMetric(QStyle::PM_MessageBoxIconSize, nullptr, &mb);
+    mb.setIconPixmap(
+        QIcon(":/icons/warning.svg").pixmap(QSize(extent, extent), mb.devicePixelRatioF()));
+    mb.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
+    mb.setDefaultButton(QMessageBox::No);
+    mb.setEscapeButton(QMessageBox::No);
+
+    styleMessageBoxButtons(mb);
+
+    if (parent) mb.setFont(parent->font());
+    return mb.exec() == QMessageBox::Yes;
+}
+} // namespace
+
+QString askSaveFileName(QWidget *parent, const QString &caption, const QString &defaultname,
+                        const QString &filter, const QString &suffix)
+{
+    QString proposed = QDir::current().absoluteFilePath(defaultname);
+    while (true) {
+        const QString selected = QFileDialog::getSaveFileName(parent, caption, proposed, filter);
+        const QString filename = ensureFileSuffix(selected, suffix);
+        // for an unchanged name the file dialog has already asked, if needed
+        if ((filename == selected) || !QFileInfo::exists(filename) ||
+            confirmOverwrite(parent, filename))
+            return filename;
+        proposed = filename;
+    }
+}
+
+int replaceAllText(QTextDocument *document, const QString &text, const QString &replacement,
+                   QTextDocument::FindFlags flags, int start)
+{
+    if (!document || text.isEmpty()) return 0;
+
+    int count = 0;
+    QTextCursor edit(document);
+    edit.beginEditBlock();
+    auto match = document->find(text, start, flags);
+    while (!match.isNull()) {
+        edit.setPosition(match.selectionStart());
+        edit.setPosition(match.selectionEnd(), QTextCursor::KeepAnchor);
+        edit.insertText(replacement);
+        ++count;
+        // continue behind the inserted text
+        match = document->find(text, edit.position(), flags);
+    }
+    edit.endEditBlock();
+    return count;
 }
 
 // write text to a file and report every kind of failure (see helpers.h)

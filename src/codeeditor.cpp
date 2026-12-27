@@ -470,8 +470,9 @@ void CodeEditor::dragEnterEvent(QDragEnterEvent *event)
 
 void CodeEditor::dragLeaveEvent(QDragLeaveEvent *event)
 {
+    // nothing to do for the text: Qt removes the selection if it was dragged
+    // from here and then moved to somewhere else
     event->accept();
-    cut();
     QPlainTextEdit::dragLeaveEvent(event);
 }
 
@@ -497,9 +498,10 @@ void CodeEditor::dropEvent(QDropEvent *event)
         setReadOnly(false);
     } else if (event->mimeData()->hasText()) {
         event->accept();
-        // cut selected text to clipboard before we reposition
-        // the cursor and re-insert the text with drag-n-drop
-        cut();
+        // when moving text within the editor, cut the selected text to clipboard
+        // before we reposition the cursor and re-insert the text with drag-n-drop
+        const bool internal = (event->source() == this) || (event->source() == viewport());
+        if (internal && (event->dropAction() == Qt::MoveAction)) cut();
         cursorForPosition(event->position().toPoint()).insertText(event->mimeData()->text());
         // properly handle drop event in base class, but set editor
         // buffer readonly to prevent undesired changes
